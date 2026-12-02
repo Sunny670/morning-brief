@@ -6,6 +6,7 @@
 // To change this file: edit it here, then paste it into the Worker's editor on dash.cloudflare.com
 // (Workers & Pages > morning-brief-search > Edit code) and press Deploy.
 
+const VERSION = "4";  // raise when pasting a new version, to check which one is running (X-Search-Version)
 const APP_ORIGIN = "https://sunny670.github.io";
 const TRUSTED_URL = "https://sunny670.github.io/morning-brief/trusted.json";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
@@ -54,7 +55,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const headers = {"Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store",
-                     ...corsHeaders(request.headers.get("Origin"))};
+                     "X-Search-Version": VERSION, ...corsHeaders(request.headers.get("Origin"))};
     if (request.method === "OPTIONS") {
       return new Response(null, {headers: {...headers, "Access-Control-Allow-Methods": "GET"}});
     }
@@ -71,24 +72,46 @@ export default {
     }
     try {
       const names = await getTrusted();
-      const gn = "https://news.google.com/rss/search?" +
-        new URLSearchParams({q: q + " when:7d", hl: "en-KE", gl: "KE", ceid: "KE:en"});
-      const r = await fetch(gn, {headers: {"User-Agent": UA}});
-      if (!r.ok) throw new Error("Google News answered " + r.status);
-      const xml = await r.text();
-      const items = [];
+      // Google News often turns servers away (503), so: its Kenyan edition, its international
+      // edition, then Bing News (fewer results, but a different company's servers).
+      const bing = (first) => "https://www.bing.com/news/search?" +
+        new URLSearchParams({q, format: "rss", mkt: "en-KE", qft: 'sortbydate="1"', count: "50", first: String(first)});
+      const SOURCES = [
+        {via: "Google News", urls: ["https://news.google.com/rss/search?" +
+          new URLSearchParams({q: q + " when:7d", hl: "en-KE", gl: "KE", ceid: "KE:en"})]},
+        {via: "Google News", urls: ["https://news.google.com/rss/search?" +
+          new URLSearchParams({q: q + " when:7d", hl: "en-US", gl: "US", ceid: "US:en"})]},
+        {via: "Bing News", urls: [bing(1), bing(15)]},  // newest first, two pages of about 14
+      ];
+      let xml = null, via = "", last = "";
+      for (const s of SOURCES) {
+        const rs = await Promise.all(s.urls.map((u) => fetch(u, {headers: {"User-Agent": UA}})));
+        const good = rs.filter((r) => r.ok);
+        if (good.length) { xml = (await Promise.all(good.map((r) => r.text()))).join("\n"); via = s.via; break; }
+        last = s.via + " answered " + rs[0].status;
+      }
+      if (xml === null) throw new Error(last);
+      const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
+      const items = [], seen = new Set();
       let hidden = 0;
       for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
         const b = m[1];
-        const source = tag(b, "source");
+        const source = tag(b, "source") || tag(b, "News:Source");
         let title = tag(b, "title");
         if (source && title.endsWith(" - " + source)) title = title.slice(0, -(source.length + 3)).trim();
-        if (!names.has(norm(source))) { hidden++; continue; }  // not on the trusted list
         const d = new Date(tag(b, "pubDate"));
-        items.push({title, link: tag(b, "link"), source, date: isNaN(d.getTime()) ? null : d.toISOString()});
+        if (!isNaN(d.getTime()) && d.getTime() < weekAgo) continue;  // Bing also returns old stories
+        if (!names.has(norm(source))) { hidden++; continue; }  // not on the trusted list
+        let link = tag(b, "link");
+        if (via === "Bing News") {  // Bing wraps the story's address in its own click-counting link
+          try { link = new URL(link).searchParams.get("url") || link; } catch (e) {}
+        }
+        if (seen.has(link)) continue;  // the two Bing pages can overlap
+        seen.add(link);
+        items.push({title, link, source, date: isNaN(d.getTime()) ? null : d.toISOString()});
       }
       items.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
-      const body = JSON.stringify({query: q, items: items.slice(0, 60), hidden});
+      const body = JSON.stringify({query: q, via, items: items.slice(0, 60), hidden});
       if (cache) {
         ctx.waitUntil(cache.put(key, new Response(body, {headers: {"Cache-Control": "public, max-age=300"}})));
       }
