@@ -353,7 +353,8 @@ function boot(D) {
       "<h3>" + esc(it.title) + "</h3>" + (it.summary ? "<p>" + esc(it.summary) + "</p>" : "") + also + "</div>" + img + "</a>";
   }
 
-  var GROUP_NAMES = {"Kenya": "Kenyan sport", "International": "International sport"};
+  var GROUP_NAMES = {"Kenya": "Kenyan sport", "International": "International sport",
+                     "Fact checks": "Fact checks: claims going round, checked by PesaCheck"};
   var tabsEl = document.getElementById("tabs"), grid = document.getElementById("grid"), search = document.getElementById("search");
   var current = store.get("tab");
   if (!byId[current]) current = sections.length ? sections[0].id : null;

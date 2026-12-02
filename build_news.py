@@ -93,7 +93,9 @@ SECTIONS = [
         ("Daily Nation", "https://nation.africa/kenya/rss.xml"),
         ("The Standard", "https://www.standardmedia.co.ke/rss/headlines.php"),
         ("Kenyans.co.ke", "https://www.kenyans.co.ke/feeds/news"),
-        ("PesaCheck", "https://pesacheck.org/feed"),  # fact-checker: claims going round, rated true or false
+        # PesaCheck, the fact-checker: claims going round, rated true or false. Its own feed refuses
+        # GitHub's servers, so it comes through Google News.
+        ("Google News", gn("site:pesacheck.org", 7)),
         ("Google News", "https://news.google.com/rss?hl=en-KE&gl=KE&ceid=KE:en"),
     ]},
     {"id": "africa", "name": "Africa", "hours": 48, "feeds": [
@@ -121,7 +123,7 @@ SECTIONS = [
         ("BBC Sport", "https://feeds.bbci.co.uk/sport/rss.xml", "International"),
         ("Sky Sports", "https://www.skysports.com/rss/12040", "International"),
         ("The Guardian", "https://www.theguardian.com/uk/sport/rss", "International"),
-        ("ESPN", "https://www.espn.com/espn/rss/news", "International"),
+        # ESPN's feed returns nothing to GitHub's servers; its stories still arrive via Google News.
         ("Google News", "https://news.google.com/rss/headlines/section/topic/SPORTS?hl=en-KE&gl=KE&ceid=KE:en", "International"),
     ]},
 ]
@@ -148,7 +150,8 @@ tyrepress|tire business|tyres & accessories|tire review|european rubber journal|
 s&p global|lloyd's list|the loadstar|splash247|seatrade maritime|freightwaves|the maritime executive|
 sky sports|espn|espn uk|espncricinfo|goal.com|the athletic|fifa|uefa|uefa.com|cafonline|caf|premier league|
 world athletics|olympics.com|nba.com|formula 1|formula1.com|wrc.com|pga tour|wta tennis|atp tour|world rugby|
-sports illustrated|fox sports|sportstar|cbs sports|nbc sports|talksport|yahoo sports|rugbypass
+sports illustrated|fox sports|sportstar|cbs sports|nbc sports|talksport|yahoo sports|rugbypass|
+pesacheck|africa check
 """.replace("\n", "").split("|"))
 FACT_CHECKERS = {"PesaCheck", "Africa Check"}
 SPONSORED = re.compile(r"sponsored|partner content|paid post|advertorial|press release|brand ?voice|"
@@ -412,8 +415,8 @@ def collect_news(now):
             d = x["date"]
             if d is not None and d > now + timedelta(minutes=10):
                 d = now  # some feeds stamp stories in the future
-            if d is not None and d < cutoff:
-                continue
+            if d is not None and d < cutoff and not (x["source"] in FACT_CHECKERS and d > now - timedelta(days=7)):
+                continue  # fact-checks stay for a week: a rumour keeps going round
             x["date"] = d
             pool.append(x)
             if x["source"] not in FACT_CHECKERS:
@@ -421,12 +424,15 @@ def collect_news(now):
         pool.sort(key=lambda x: x["date"] or datetime(1970, 1, 1, tzinfo=EAT), reverse=True)
         groups = s.get("groups")
         cap = MAX_PER_SECTION // len(groups) if groups else MAX_PER_SECTION
-        picked, per_source, per_group = [], {}, {}
+        picked, per_source, per_group, n_news = [], {}, {}, 0
         for x in pool:
+            fc = x["source"] in FACT_CHECKERS  # fact-checks come on top of the tab's 40 stories, up to 6
+            if not fc and n_news >= MAX_PER_SECTION:
+                continue
             ws = words(x["title"])
             if not ws or is_duplicate(ws, seen):
                 continue
-            if per_source.get(x["source"], 0) >= MAX_PER_SOURCE:
+            if per_source.get(x["source"], 0) >= (6 if fc else MAX_PER_SOURCE):
                 continue
             g = x.get("grp") if groups else None
             if per_group.get(g, 0) >= cap:
@@ -449,10 +455,14 @@ def collect_news(now):
                 item["opinion"] = True
             item["_ws"] = ws
             picked.append(item)
-            if len(picked) >= MAX_PER_SECTION:
-                break
+            n_news += not fc
         if groups:  # Kenya first, then international; newest first within each
             picked.sort(key=lambda it: groups.index(it["grp"]) if it["grp"] in groups else len(groups))
+        if any(it.get("factcheck") for it in picked):  # fact-checks together at the end, under a heading
+            for it in picked:
+                if it.get("factcheck"):
+                    it["grp"] = "Fact checks"
+            picked.sort(key=lambda it: bool(it.get("factcheck")))
         sections.append({"id": s["id"], "name": s["name"], "items": picked})
 
     # Which other outlets carried the same story: a sign it is not a one-source rumour.
