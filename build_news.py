@@ -70,26 +70,30 @@ def gn(query, days=1):
     return "https://news.google.com/rss/search?" + urllib.parse.urlencode(params)
 
 
-# Each section: the tab it fills, how far back to look, and its feeds (name, url).
-# A feed named "Google News" takes each story's real source from the feed itself.
+# Each section: the tab it fills, how far back to look, and its feeds (name, url[, group]).
+# A feed named "Google News" takes each story's real source from the feed itself, and only
+# stories from publishers on the TRUSTED list below are kept from it.
+# "local": sport stories found in these sections' feeds go to the Sport tab's Kenya group.
 SECTIONS = [
-    {"id": "kenya-biz", "name": "Kenya Business", "hours": 36, "feeds": [
-        ("Business Daily", "https://www.businessdailyafrica.com/service/rss/bd/1939132/feed.rss"),
+    {"id": "kenya-biz", "name": "Kenya Business", "hours": 36, "local": True, "feeds": [
+        ("Business Daily", "https://www.businessdailyafrica.com/bd/rss.xml"),
         ("Capital FM Business", "https://www.capitalfm.co.ke/business/feed/"),
         ("The Standard", "https://www.standardmedia.co.ke/rss/business.php"),
         ("Google News", gn('Kenya (business OR economy OR shilling OR "Central Bank of Kenya" OR NSE OR investors)')),
     ]},
-    {"id": "trade", "name": "Trade & Industry", "hours": 120, "feeds": [
+    {"id": "trade", "name": "Trade & Industry", "hours": 120, "local": True, "feeds": [
+        ("Tyrepress", "https://www.tyrepress.com/feed/"),  # tyre trade press (Tire Business refuses feed readers)
         ("Google News", gn("Kenya (tyre OR tyres OR tire OR tires OR rubber OR retread)", 7)),
         ("Google News", gn("Kenya (fuel prices OR EPRA OR diesel OR petrol)", 3)),
         ("Google News", gn('Kenya (KRA OR "Kenya Revenue Authority" OR "import duty" OR customs OR excise)', 3)),
         ("Google News", gn('("Mombasa port" OR "Kenya Ports Authority" OR "Naivasha dry port" OR freight OR shipping) Kenya', 3)),
         ("Google News", gn('("natural rubber" OR "rubber prices" OR "tyre industry" OR "tire industry" OR "tyre makers")', 3)),
     ]},
-    {"id": "kenya", "name": "Kenya", "hours": 30, "feeds": [
+    {"id": "kenya", "name": "Kenya", "hours": 30, "local": True, "feeds": [
         ("Daily Nation", "https://nation.africa/kenya/rss.xml"),
         ("The Standard", "https://www.standardmedia.co.ke/rss/headlines.php"),
         ("Kenyans.co.ke", "https://www.kenyans.co.ke/feeds/news"),
+        ("PesaCheck", "https://pesacheck.org/feed"),  # fact-checker: claims going round, rated true or false
         ("Google News", "https://news.google.com/rss?hl=en-KE&gl=KE&ceid=KE:en"),
     ]},
     {"id": "africa", "name": "Africa", "hours": 48, "feeds": [
@@ -109,9 +113,68 @@ SECTIONS = [
         ("BBC World", "https://feeds.bbci.co.uk/news/world/rss.xml"),
         ("Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml"),
     ]},
+    {"id": "sport", "name": "Sport", "hours": 36, "groups": ["Kenya", "International"], "feeds": [
+        ("The Standard", "https://www.standardmedia.co.ke/rss/sports.php", "Kenya"),
+        ("Capital FM Sport", "https://www.capitalfm.co.ke/sports/feed/", "Kenya"),
+        ("Google News", gn('Kenya (football OR athletics OR rugby OR "Harambee Stars" OR marathon OR FKF OR '
+                           '"Gor Mahia" OR "AFC Leopards" OR "Safari Rally" OR volleyball OR boxing OR cricket)', 2), "Kenya"),
+        ("BBC Sport", "https://feeds.bbci.co.uk/sport/rss.xml", "International"),
+        ("Sky Sports", "https://www.skysports.com/rss/12040", "International"),
+        ("The Guardian", "https://www.theguardian.com/uk/sport/rss", "International"),
+        ("ESPN", "https://www.espn.com/espn/rss/news", "International"),
+        ("Google News", "https://news.google.com/rss/headlines/section/topic/SPORTS?hl=en-KE&gl=KE&ceid=KE:en", "International"),
+    ]},
 ]
 MAX_PER_SECTION = 40
 MAX_PER_SOURCE = 12
+
+# Publishers kept from Google News: established newsrooms, wire services, official sports bodies
+# and trade press. Google News also carries blogs, betting tips, press releases and copy sites;
+# anything not on this list is left out. Names are matched in lower case, without "www.".
+TRUSTED = set("""
+business daily|business daily africa|daily nation|nation|nation africa|nation.africa|the standard|standardmedia.co.ke|
+the star|the star, kenya|the-star.co.ke|citizen digital|citizen.digital|capital fm|capital fm africa|capital fm business|
+capitalfm.co.ke|the eastafrican|people daily|pd.co.ke|kbc digital|kbc|ntv kenya|k24 digital|kenya news agency|
+kenyans.co.ke|the kenyan wall street|tv47 digital|cnbc africa|daily monitor|the citizen|new vision|
+africanews|the africa report|semafor|mail & guardian|news24|iol|daily maverick|moneyweb|businesstech|engineering news|
+business day|businessday ng|premium times|punch newspapers|the guardian nigeria news|thisdaylive|channels television|
+news agency of nigeria|daily trust|myjoyonline|graphic online|business insider africa|african business|
+bbc|bbc news|bbc sport|reuters|associated press|ap news|afp|france 24|dw|dw.com|al jazeera|al jazeera english|
+financial times|the economist|bloomberg|bloomberg.com|cnbc|the guardian|the new york times|the washington post|
+the wall street journal|wsj|the times|the independent|sky news|cnn|abc news|cbs news|nbc news|npr|pbs|euronews|
+euronews.com|the telegraph|politico|axios|yahoo finance|nikkei asia|south china morning post|the hindu|
+hindustan times|livemint|the financial express|the national|time|voice of america|un news|
+tyrepress|tire business|tyres & accessories|tire review|european rubber journal|rubber news|argus media|
+s&p global|lloyd's list|the loadstar|splash247|seatrade maritime|freightwaves|the maritime executive|
+sky sports|espn|espn uk|espncricinfo|goal.com|the athletic|fifa|uefa|uefa.com|cafonline|caf|premier league|
+world athletics|olympics.com|nba.com|formula 1|formula1.com|wrc.com|pga tour|wta tennis|atp tour|world rugby|
+sports illustrated|fox sports|sportstar|cbs sports|nbc sports|talksport|yahoo sports|rugbypass
+""".replace("\n", "").split("|"))
+FACT_CHECKERS = {"PesaCheck", "Africa Check"}
+SPONSORED = re.compile(r"sponsored|partner content|paid post|advertorial|press release|brand ?voice|"
+                       r"/partner-content/|/sponsored/|/brandvoice/", re.I)
+OPINION_URL = re.compile(r"/(opinions?|blogs-opinion|commentisfree|comment|columnists?|op-?eds?|editorials?|letters)/", re.I)
+OPINION_TITLE = re.compile(r"^(opinion|op-?ed|comment|editorial|letters?)\s*[:|–-]|\|\s*(opinion|comment)\b", re.I)
+SPORT_URL = re.compile(r"/sports?/", re.I)
+
+
+def norm_source(source):
+    s = (source or "").lower().strip().strip("-|").strip()
+    s = re.sub(r"^https?://", "", s).removeprefix("www.").rstrip("/")
+    return s
+
+
+def trusted(source):
+    return norm_source(source) in TRUSTED
+
+
+def outlet(source):
+    """One key per news organisation, so BBC World and BBC Sport count as one outlet."""
+    s = norm_source(source)
+    s = {"standardmedia.co.ke": "standard", "nation.africa": "nation", "the-star.co.ke": "star",
+         "citizen.digital": "citizen", "capitalfm.co.ke": "capital fm", "pd.co.ke": "people daily"}.get(s, s)
+    s = re.sub(r"\b(the|world|business|africa|sport|sports|economy|news|digital|online|daily|english|uk)\b", " ", s)
+    return re.sub(r"\s+", " ", s).strip() or norm_source(source)
 
 # Stories outside the Trade tab that mention these get a "Watch" tag.
 WATCH_WORDS = re.compile(
@@ -299,8 +362,16 @@ def get_feeds_in_turn(jobs):
     return out
 
 
+def similar(a, b):
+    """Two headlines about the same story (looser than is_duplicate, used to count outlets)."""
+    inter = len(a & b)
+    return inter >= 3 and inter / min(len(a), len(b)) >= 0.6
+
+
 def collect_news(now):
-    jobs = [(s["id"], n, u) for s in SECTIONS for n, u in s["feeds"]]
+    jobs = [(s["id"], f[0], f[1]) for s in SECTIONS for f in s["feeds"]]
+    group_of = {(s["id"], f[0], f[1]): (f[2] if len(f) > 2 else None) for s in SECTIONS for f in s["feeds"]}
+    local = {s["id"] for s in SECTIONS if s.get("local")}
     gn_jobs = [j for j in jobs if "news.google.com" in j[2]]
     other_jobs = [j for j in jobs if "news.google.com" not in j[2]]
     results = {}
@@ -311,17 +382,28 @@ def collect_news(now):
         order = {j: n for n, j in enumerate(jobs)}
         fetched.sort(key=lambda r: order[(r[0], r[1], r[2])])
         for sec_id, name, url, items, err, secs in fetched:
-            results.setdefault(sec_id, []).extend(items)
+            got = len(items)
+            # Verified sources only: Google News stories must come from a trusted publisher,
+            # and sponsored posts and press releases are dropped from every feed.
+            items = [x for x in items if (name != "Google News" or trusted(x["source"]))
+                     and not SPONSORED.search(x["title"] + " " + x["link"])]
+            for x in items:
+                x["grp"] = group_of[(sec_id, name, url)]
+                dest = sec_id
+                if sec_id != "sport" and SPORT_URL.search(urllib.parse.urlparse(x["link"]).path):
+                    dest, x["grp"] = "sport", ("Kenya" if sec_id in local else "International")
+                results.setdefault(dest, []).append(x)
             label = name
             if name == "Google News":
                 q = urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get("q", ["top stories"])[0]
                 label = "Google News: " + re.sub(r" when:\d+d$", "", q)
             status.append({"section": sec_id, "feed": label, "ok": err is None, "count": len(items),
-                           "error": err, "secs": round(secs, 1)})
+                           "dropped": got - len(items), "error": err, "secs": round(secs, 1)})
             if err:
                 log(f"  feed failed: {label[:60]} ({err})")
 
     seen = []  # word sets of stories already placed, so a story appears once across the page
+    everything = []  # (words, outlet, source) of every recent story, to count who reported what
     sections = []
     for s in SECTIONS:
         cutoff = now - timedelta(hours=s["hours"])
@@ -334,26 +416,55 @@ def collect_news(now):
                 continue
             x["date"] = d
             pool.append(x)
+            if x["source"] not in FACT_CHECKERS:
+                everything.append((words(x["title"]), outlet(x["source"]), x["source"]))
         pool.sort(key=lambda x: x["date"] or datetime(1970, 1, 1, tzinfo=EAT), reverse=True)
-        picked, per_source = [], {}
+        groups = s.get("groups")
+        cap = MAX_PER_SECTION // len(groups) if groups else MAX_PER_SECTION
+        picked, per_source, per_group = [], {}, {}
         for x in pool:
             ws = words(x["title"])
             if not ws or is_duplicate(ws, seen):
                 continue
             if per_source.get(x["source"], 0) >= MAX_PER_SOURCE:
                 continue
+            g = x.get("grp") if groups else None
+            if per_group.get(g, 0) >= cap:
+                continue
             per_source[x["source"]] = per_source.get(x["source"], 0) + 1
+            per_group[g] = per_group.get(g, 0) + 1
             seen.append(ws)
-            picked.append({
+            item = {
                 "title": x["title"], "link": x["link"], "source": x["source"],
                 "date": x["date"].astimezone(EAT).isoformat() if x["date"] else None,
                 "summary": x["summary"] if x["summary"].lower() != x["title"].lower() else "",
                 "image": x["image"],
-                "watch": s["id"] != "trade" and bool(WATCH_WORDS.search(x["title"] + " " + x["summary"])),
-            })
+                "watch": s["id"] not in ("trade", "sport") and bool(WATCH_WORDS.search(x["title"] + " " + x["summary"])),
+            }
+            if groups:
+                item["grp"] = g or groups[-1]
+            if x["source"] in FACT_CHECKERS:
+                item["factcheck"] = True
+            if OPINION_URL.search(urllib.parse.urlparse(x["link"]).path) or OPINION_TITLE.search(x["title"]):
+                item["opinion"] = True
+            item["_ws"] = ws
+            picked.append(item)
             if len(picked) >= MAX_PER_SECTION:
                 break
+        if groups:  # Kenya first, then international; newest first within each
+            picked.sort(key=lambda it: groups.index(it["grp"]) if it["grp"] in groups else len(groups))
         sections.append({"id": s["id"], "name": s["name"], "items": picked})
+
+    # Which other outlets carried the same story: a sign it is not a one-source rumour.
+    for s in sections:
+        for it in s["items"]:
+            ws, me = it.pop("_ws"), outlet(it["source"])
+            also = {}
+            for ws2, key, src in everything:
+                if key != me and key not in also and similar(ws, ws2):
+                    also[key] = src
+            if also:
+                it["also"] = sorted(also.values())[:6]
     return sections, status
 
 
@@ -446,7 +557,7 @@ Reply with JSON only, in exactly this shape:
 
 Headlines:
 """
-AI_TAKE = {"kenya-biz": 12, "trade": 6, "kenya": 6, "africa": 5, "world-biz": 10, "world": 5}
+AI_TAKE = {"kenya-biz": 12, "trade": 6, "kenya": 6, "africa": 5, "world-biz": 10, "world": 5, "sport": 0}
 
 
 def ai_brief(sections):

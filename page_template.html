@@ -97,6 +97,10 @@ h1{font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:clamp(3
 .b-new{background:var(--accent-soft);color:var(--accent)}
 .b-watch{background:var(--gold-soft);color:var(--gold)}
 .b-sec{background:var(--chip);color:var(--ink-2);text-transform:none;letter-spacing:0;font-weight:600}
+.b-op{background:var(--chip);color:var(--muted)}
+.b-fc{background:var(--accent-soft);color:var(--accent)}
+.also{font-size:12px;color:var(--good);margin-top:4px}
+.grp{grid-column:1/-1;font-family:Georgia,serif;font-size:19px;margin:6px 0 -2px;padding-bottom:4px;border-bottom:1px solid var(--line)}
 .empty{grid-column:1/-1;color:var(--muted);text-align:center;padding:40px 0}
 
 /* footer */
@@ -339,13 +343,17 @@ function boot(D) {
     var isNew = lastVisit && it.date && new Date(it.date).getTime() > lastVisit;
     var badges = (opts.secName ? '<span class="badge b-sec">' + esc(opts.secName) + "</span>" : "") +
       (isNew ? '<span class="badge b-new">New</span>' : "") +
-      (it.watch ? '<span class="badge b-watch" title="Mentions tyres, fuel, tax, ports, freight or the shilling">Watch</span>' : "");
+      (it.watch ? '<span class="badge b-watch" title="Mentions tyres, fuel, tax, ports, freight or the shilling">Watch</span>' : "") +
+      (it.opinion ? '<span class="badge b-op" title="An opinion or comment piece, not a news report">Opinion</span>' : "") +
+      (it.factcheck ? '<span class="badge b-fc" title="A fact-checker\'s verdict on a claim going round">Fact check</span>' : "");
+    var also = it.also && it.also.length ? '<div class="also">✓ Also reported by ' + esc(it.also.join(", ")) + "</div>" : "";
     var img = it.image ? '<img class="thumb" src="' + esc(it.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : "";
     return '<a class="card' + (opts.lead ? " lead" : "") + '" href="' + esc(linkOf(it)) + '" target="_blank" rel="noopener noreferrer">' +
       '<div class="body"><div class="meta"><span class="src">' + esc(it.source) + "</span><span>" + esc(ago(it.date)) + "</span>" + badges + "</div>" +
-      "<h3>" + esc(it.title) + "</h3>" + (it.summary ? "<p>" + esc(it.summary) + "</p>" : "") + "</div>" + img + "</a>";
+      "<h3>" + esc(it.title) + "</h3>" + (it.summary ? "<p>" + esc(it.summary) + "</p>" : "") + also + "</div>" + img + "</a>";
   }
 
+  var GROUP_NAMES = {"Kenya": "Kenyan sport", "International": "International sport"};
   var tabsEl = document.getElementById("tabs"), grid = document.getElementById("grid"), search = document.getElementById("search");
   var current = store.get("tab");
   if (!byId[current]) current = sections.length ? sections[0].id : null;
@@ -370,8 +378,14 @@ function boot(D) {
       });
       if (!html) html = '<div class="empty">No stories match “' + esc(search.value.trim()) + "”.</div>";
     } else if (current) {
-      var items = byId[current].items;
-      items.forEach(function (it, i) { html += card(it, {lead: i === 0 && !!it.image}); });
+      var items = byId[current].items, lastGrp = null;
+      items.forEach(function (it, i) {
+        if (it.grp && it.grp !== lastGrp) {  // Sport: Kenyan stories, then international
+          html += '<h2 class="grp">' + esc(GROUP_NAMES[it.grp] || it.grp) + "</h2>";
+          lastGrp = it.grp;
+        }
+        html += card(it, {lead: i === 0 && !!it.image});
+      });
       if (!items.length) html = '<div class="empty">No stories in this section right now.</div>';
     }
     grid.innerHTML = html;
@@ -410,14 +424,18 @@ function boot(D) {
   var st = D.status || [], okN = st.filter(function (x) { return x.ok; }).length;
   var rows = st.map(function (x) {
     return "<tr><td>" + esc((byId[x.section] || {}).name || x.section) + "</td><td>" + esc(x.feed) + "</td>" +
-      '<td class="num">' + (x.ok ? x.count : "") + "</td><td class=\"" + (x.ok ? "ok" : "fail") + "\">" +
-      (x.ok ? "OK" : "Failed: " + esc(x.error)) + "</td></tr>";
+      '<td class="num">' + (x.ok ? x.count : "") + '</td><td class="num">' + (x.dropped ? x.dropped : "") +
+      "</td><td class=\"" + (x.ok ? "ok" : "fail") + "\">" + (x.ok ? "OK" : "Failed: " + esc(x.error)) + "</td></tr>";
   }).join("");
   document.getElementById("foot").innerHTML =
     "Collected " + esc(stamp(gen)) + " EAT from " + okN + " of " + st.length + " news feeds. Headlines link to the original publishers; " +
     "market prices from Yahoo Finance, weather from Open-Meteo. Stories marked <b>Watch</b> mention tyres, fuel, tax, ports, freight or the shilling." +
-    "<details><summary>Sources and status</summary><table><tr><td><b>Section</b></td><td><b>Feed</b></td><td class=\"num\"><b>Stories</b></td><td><b>Status</b></td></tr>" +
-    rows + "</table></details>";
+    "<p><b>Sources you can trust.</b> Stories come only from established newsrooms, news agencies, official sports bodies and trade press. " +
+    "Stories that Google News finds on other sites (blogs, betting tips, copy sites) are left out, and so are sponsored posts and press releases. " +
+    "<b>✓ Also reported by</b> lists other outlets that carried the same story. <b>Opinion</b> marks comment pieces, and <b>Fact check</b> marks " +
+    "PesaCheck's verdicts on claims going round in Kenya. No one can check every story, so for anything important, open the original and look for the ✓ line.</p>" +
+    "<details><summary>Sources and status</summary><table><tr><td><b>Section</b></td><td><b>Feed</b></td><td class=\"num\"><b>Stories</b></td>" +
+    "<td class=\"num\"><b>Left out</b></td><td><b>Status</b></td></tr>" + rows + "</table></details>";
 
   // ---- read aloud: the browser's own voices, read like a radio bulletin
   var synth = window.speechSynthesis;
@@ -534,8 +552,11 @@ function boot(D) {
   }
 
   var INTROS = {"kenya-biz": "In Kenyan business news.", "trade": "In trade and industry.", "kenya": "Around Kenya.",
-                "africa": "From across Africa.", "world-biz": "In world business.", "world": "And around the world."};
-  var TAKE = {"kenya-biz": 4, "trade": 2, "kenya": 2, "africa": 1, "world-biz": 3, "world": 2};
+                "africa": "From across Africa.", "world-biz": "In world business.", "world": "Around the world.",
+                "sport": "And finally, sport."};
+  var TAKE = {"kenya-biz": 4, "trade": 2, "kenya": 2, "africa": 1, "world-biz": 3, "world": 2, "sport": 4};
+  // Live blogs ("... – live", "... LIVE!") are not headlines worth reading out.
+  var LIVE_BLOG = /(\s[–-]\s*(live|as it happened)|\blive!?)\s*$/i;
   // Not worth reading out in a bulletin (they stay on the page).
   var FLUFF = /\b(podcast|deals?|reviews?|quiz|crossword|horoscope|recipes?|in pictures|photos|video|watch:|live:|opinion|letters|cyber monday|black friday|best .+ to buy|hottest|how to)\b/i;
   // Read these first in the Trade & Industry part.
@@ -573,16 +594,25 @@ function boot(D) {
     q.push(say("Now, the headlines.", "Headlines"));
     sections.forEach(function (s) {
       var picked = s.items.map(function (it, i) { return {it: it, i: i}; })
-        .filter(function (x) { return !used[s.id + ":" + x.i] && !FLUFF.test(x.it.title); });
+        .filter(function (x) {
+          return !used[s.id + ":" + x.i] && !FLUFF.test(x.it.title) && !LIVE_BLOG.test(x.it.title) && !x.it.opinion && !x.it.factcheck;
+        });
       if (s.id === "trade") {  // stable: keeps newest-first within each group
         picked = picked.filter(function (x) { return TRADE.test(x.it.title); })
           .concat(picked.filter(function (x) { return !TRADE.test(x.it.title); }));
       }
+      if (s.id === "sport") {  // two from Kenya, two from abroad
+        picked = picked.filter(function (x) { return x.it.grp === "Kenya"; }).slice(0, 2)
+          .concat(picked.filter(function (x) { return x.it.grp !== "Kenya"; }).slice(0, 2));
+      }
       picked = picked.slice(0, TAKE[s.id] || 2);
       if (!picked.length) return;
       q.push(say(INTROS[s.id] || s.name + ".", s.name));
+      var lastGrp = null;
       picked.forEach(function (x, n) {
         if (n) q.push(TICK);
+        if (s.id === "sport" && x.it.grp !== lastGrp && n) q.push(say(x.it.grp === "Kenya" ? "At home." : "Internationally.", "Sport"));
+        lastGrp = x.it.grp;
         q.push(say(x.it.title + ".", x.it.source + ": " + x.it.title));
       });
     });
