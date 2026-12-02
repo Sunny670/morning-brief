@@ -1,0 +1,8 @@
+# Only the web-app sources go to GitHub. Everything else in this folder (the PC page, logs,
+# the claude.ai phone copy, the local README) stays on this PC.
+/*
+!/.gitignore
+!/.github/
+!/build_news.py
+!/page_template.html
+!/web/

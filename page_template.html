@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morning Brief</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='18' r='9' fill='%23E0A800'/%3E%3Crect x='2' y='24' width='28' height='4' rx='2' fill='%230B519C'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f5f2ea; --surface:#fffdf8; --ink:#1c1c1a; --ink-2:#45433e; --muted:#6c685f; --line:#e2dccf;
+  --accent:#0B519C; --accent-soft:#e3ecf7; --gold:#9a7200; --gold-line:#E0A800; --gold-soft:#fff3c4;
+  --good:#1e7a3c; --bad:#b3261e; --chip:#eee8db; --spark:#a8a397; --on-accent:#ffffff;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#121417; --surface:#1b1e23; --ink:#ecebe6; --ink-2:#c9c6bf; --muted:#9a968d; --line:#2c3037;
+    --accent:#86b6ff; --accent-soft:#1c2a3f; --gold:#f1c84b; --gold-line:#d9a90f; --gold-soft:#372f14;
+    --good:#4dc46f; --bad:#ff7b72; --chip:#262a31; --spark:#5d6068; --on-accent:#0d1b2e; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{  /* the claude.ai viewer's own theme switch (phone copy) */
+  --bg:#121417; --surface:#1b1e23; --ink:#ecebe6; --ink-2:#c9c6bf; --muted:#9a968d; --line:#2c3037;
+  --accent:#86b6ff; --accent-soft:#1c2a3f; --gold:#f1c84b; --gold-line:#d9a90f; --gold-soft:#372f14;
+  --good:#4dc46f; --bad:#ff7b72; --chip:#262a31; --spark:#5d6068; --on-accent:#0d1b2e; color-scheme:dark;
+}
+*{box-sizing:border-box}
+/* phone notch: keep the sticky tab bar and the player clear of the system bars (0 on a PC) */
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1200px;margin:0 auto;padding:0 16px}
+.serif{font-family:Georgia,"Times New Roman",serif}
+
+/* masthead */
+.mast{padding:22px 0 12px;border-bottom:3px double var(--line)}
+.mast-row{display:flex;justify-content:space-between;align-items:flex-end;gap:12px 24px;flex-wrap:wrap}
+.kicker{font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+h1{font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:clamp(30px,5.4vw,46px);line-height:1;margin:0;letter-spacing:-.5px}
+.dateline{text-align:right;font-size:13px;color:var(--muted);line-height:1.45}
+.dateline .day{display:block;color:var(--ink);font-size:16px;font-weight:600}
+.wx{display:inline-flex;gap:6px;align-items:center}
+
+/* stale banner */
+.stale{display:none;margin:12px 0 0;padding:10px 14px;border-radius:10px;background:var(--gold-soft);border:1px solid var(--gold-line);font-size:14px}
+
+/* markets */
+.markets{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:8px;margin:14px 0 6px}
+.mk{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 11px 6px;min-width:0}
+.mk .l{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk .v{font-weight:600;font-size:18px;font-variant-numeric:tabular-nums;line-height:1.25}
+.mk .v small{font-weight:400;font-size:11px;color:var(--muted);margin-left:3px}
+.mk .d{font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.mk .d.good{color:var(--good)} .mk .d.bad{color:var(--bad)}
+.mk svg{display:block;margin-top:3px;width:120px;max-width:100%;height:22px}
+.mk-note{font-size:12px;color:var(--muted);margin:0 0 4px}
+
+/* five things */
+.brief{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--gold-line);border-radius:12px;padding:16px 18px 10px;margin:16px 0 6px}
+.brief h2{font-family:Georgia,serif;font-size:21px;margin:0}
+.brief .sub{font-size:12.5px;color:var(--muted);margin:2px 0 6px}
+.brief ol{list-style:none;margin:0;padding:0;counter-reset:n}
+.brief li{counter-increment:n;display:grid;grid-template-columns:30px 1fr;gap:6px;padding:9px 0;border-top:1px solid var(--line)}
+.brief li::before{content:counter(n);font-family:Georgia,serif;font-size:24px;line-height:1.05;color:var(--gold)}
+.brief .txt{font-size:15.5px;color:var(--ink)}
+.brief .from{display:block;font-size:12.5px;color:var(--accent);margin-top:2px}
+.brief .from:hover{text-decoration:underline}
+
+/* tab bar */
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line);margin-top:10px}
+.bar-in{display:flex;gap:10px;align-items:center;padding:8px 0;flex-wrap:wrap}
+.tabs{display:flex;gap:4px;overflow-x:auto;flex:1 1 520px;scrollbar-width:none;min-width:0}
+.tabs::-webkit-scrollbar{display:none}
+.tab{border:0;background:none;color:var(--ink-2);font:inherit;font-size:14px;padding:6px 12px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.tab:hover{background:var(--chip)}
+.tab[aria-selected="true"]{background:var(--ink);color:var(--bg)}
+.tab .n{font-size:11.5px;opacity:.65;margin-left:5px;font-variant-numeric:tabular-nums}
+.search{flex:0 1 250px;min-width:170px;padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:14px}
+.search:focus{outline:2px solid var(--accent);outline-offset:1px}
+
+/* stories */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px;padding:16px 0 28px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start;transition:border-color .15s}
+.card:hover{border-color:var(--accent)}
+.card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.card .body{flex:1;min-width:0}
+.meta{font-size:12px;color:var(--muted);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.meta .src{font-weight:600;color:var(--accent)}
+.card h3{font-family:Georgia,serif;font-weight:700;font-size:16.5px;line-height:1.3;margin:4px 0 3px}
+.card p{margin:0;font-size:13.5px;color:var(--ink-2);opacity:.85}
+.thumb{width:96px;height:72px;object-fit:cover;border-radius:8px;flex:none;background:var(--chip)}
+.lead{grid-column:1/-1;padding:16px 18px}
+.lead h3{font-size:23px;margin-top:6px}
+.lead p{font-size:15px}
+.lead .thumb{width:240px;height:150px;order:2}
+.badge{font-size:10.5px;font-weight:700;letter-spacing:.06em;padding:1px 6px;border-radius:4px;text-transform:uppercase}
+.b-new{background:var(--accent-soft);color:var(--accent)}
+.b-watch{background:var(--gold-soft);color:var(--gold)}
+.b-sec{background:var(--chip);color:var(--ink-2);text-transform:none;letter-spacing:0;font-weight:600}
+.empty{grid-column:1/-1;color:var(--muted);text-align:center;padding:40px 0}
+
+/* footer */
+footer{border-top:1px solid var(--line);padding:16px 0 40px;font-size:12.5px;color:var(--muted)}
+footer details{margin-top:8px}
+footer summary{cursor:pointer;color:var(--ink-2)}
+footer table{border-collapse:collapse;margin-top:8px;width:100%;max-width:760px}
+footer td{padding:3px 8px 3px 0;border-bottom:1px solid var(--line);vertical-align:top}
+footer td.num{text-align:right;font-variant-numeric:tabular-nums}
+.ok{color:var(--good)} .fail{color:var(--bad)}
+
+/* read-aloud */
+.listen{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);font:inherit;font-size:14px;font-weight:600;padding:7px 15px 7px 12px;border-radius:999px;cursor:pointer;margin-top:12px}
+.listen:hover{filter:brightness(1.08)}
+.listen svg{width:16px;height:16px;fill:currentColor}
+.listen.ghost{background:none;color:var(--accent);margin:0;padding:5px 12px 5px 9px;font-size:13.5px}
+.listen.ghost:hover{background:var(--accent-soft)}
+.player{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -6px 18px rgba(0,0,0,.10);display:none}
+.player.on{display:block}
+.player-in{display:flex;align-items:center;gap:8px 10px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));max-width:1200px;margin:0 auto;flex-wrap:wrap}
+.pbtn{width:38px;height:38px;flex:none;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.pbtn svg{width:16px;height:16px;fill:currentColor}
+.pbtn.main{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.now{flex:1 1 240px;min-width:0}
+.now .k{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:6px}
+.now .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:Georgia,serif;font-weight:700;font-size:15px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--bad);display:inline-block;animation:blink 1.2s infinite}
+.paused .dot{animation:none;background:var(--muted)}
+@keyframes blink{50%{opacity:.25}}
+.pset{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.player label{font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:5px}
+.player select{font:inherit;font-size:13px;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);max-width:230px}
+.reading{outline:2px solid var(--gold-line);outline-offset:2px;background:var(--gold-soft)!important}
+body.playing{padding-bottom:84px}
+@media (prefers-reduced-motion:reduce){.dot{animation:none}}
+
+@media (max-width:640px){
+  .grid{grid-template-columns:1fr}
+  .dateline{text-align:left}
+  .lead{flex-direction:column}
+  .lead .thumb{order:0;width:100%;height:180px}
+  .lead h3{font-size:19px}
+  .search{flex:1 1 100%}
+}
+</style>
+</head>
+<body>
+<header class="mast">
+  <div class="wrap">
+    <div class="mast-row">
+      <div>
+        <p class="kicker">Kenya · Africa · World — business first</p>
+        <h1>The Morning Brief</h1>
+        <button class="listen" id="listen-all" type="button" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>
+          Listen to the briefing
+        </button>
+      </div>
+      <div class="dateline" id="dateline"></div>
+    </div>
+    <div class="stale" id="stale" role="status"></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section aria-label="Markets">
+    <div class="markets" id="markets"></div>
+    <p class="mk-note" id="mk-note"></p>
+  </section>
+
+  <section class="brief" id="brief" hidden>
+    <h2>5 things to know this morning</h2>
+    <p class="sub" id="brief-sub"></p>
+    <ol id="brief-list"></ol>
+  </section>
+</main>
+
+<nav class="bar" aria-label="Sections">
+  <div class="wrap bar-in">
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <button class="listen ghost" id="listen-tab" type="button" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+      Read this tab
+    </button>
+    <input class="search" id="search" type="search" placeholder="Search all stories  ( / )" aria-label="Search all stories">
+  </div>
+</nav>
+
+<main class="wrap">
+  <div class="grid" id="grid" role="tabpanel"><div class="empty">Loading today's news…</div></div>
+</main>
+
+<footer>
+  <div class="wrap" id="foot"></div>
+</footer>
+
+<div class="player" id="player" role="region" aria-label="Read-aloud player">
+  <div class="player-in">
+    <button class="pbtn main" id="p-play" type="button" aria-label="Pause"></button>
+    <button class="pbtn" id="p-next" type="button" aria-label="Next item" title="Next item">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14l10-7zM16 5h3v14h-3z"/></svg>
+    </button>
+    <button class="pbtn" id="p-stop" type="button" aria-label="Stop" title="Stop">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg>
+    </button>
+    <div class="now" aria-live="polite">
+      <div class="k"><span class="dot"></span><span id="p-state">On air</span> · <span id="p-count"></span></div>
+      <div class="t" id="p-text"></div>
+    </div>
+    <div class="pset">
+      <label>Voice <select id="p-voice"></select></label>
+      <label>Speed
+        <select id="p-rate">
+          <option value="0.9">0.9×</option><option value="1" selected>1×</option>
+          <option value="1.15">1.15×</option><option value="1.3">1.3×</option>
+        </select>
+      </label>
+    </div>
+  </div>
+</div>
+
+<script type="application/json" id="news-data">__DATA__</script>
+<script>
+(function () {
+  "use strict";
+  // The PC page carries its stories inside it; the phone copy loads news.json, published beside it.
+  var raw = document.getElementById("news-data").textContent.trim();
+  if (raw && raw !== "null") { boot(JSON.parse(raw)); return; }
+  fetch("news.json", {cache: "no-store"})
+    .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(boot)
+    .catch(function (e) {
+      var box = document.createElement("div");
+      box.className = "empty";
+      box.textContent = "Could not load today's news (" + (e && e.message || e) + "). Reload the page to try again.";
+      var g = document.getElementById("grid");
+      g.innerHTML = "";
+      g.appendChild(box);
+    });
+
+function boot(D) {
+  var TZ = "Africa/Nairobi";
+  var fmtDate = new Intl.DateTimeFormat("en-GB", {timeZone: TZ, day: "2-digit", month: "2-digit", year: "2-digit"});
+  var fmtTime = new Intl.DateTimeFormat("en-GB", {timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false});
+  var fmtDay = new Intl.DateTimeFormat("en-GB", {timeZone: TZ, weekday: "long"});
+  var store = {
+    get: function (k) { try { return window.localStorage.getItem("morningNews." + k); } catch (e) { return null; } },
+    set: function (k, v) { try { window.localStorage.setItem("morningNews." + k, v); } catch (e) {} }
+  };
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c];
+    });
+  }
+  function stamp(d) { return fmtTime.format(d) + " " + fmtDate.format(d); }
+  function ago(iso) {
+    if (!iso) return "";
+    var d = new Date(iso), mins = (Date.now() - d.getTime()) / 60000, a;
+    if (mins < 60) a = Math.max(1, Math.round(mins)) + " min ago";
+    else if (mins < 48 * 60) a = Math.round(mins / 60) + "h ago";
+    else a = Math.round(mins / 1440) + " days ago";
+    return a + " · " + stamp(d);
+  }
+
+  // ---- masthead
+  var gen = new Date(D.generated);
+  var dl = '<span class="day">' + esc(fmtDay.format(new Date())) + " " + esc(fmtDate.format(new Date())) + "</span>" +
+           "Updated " + esc(stamp(gen)) + " EAT";
+  if (D.weather) {
+    var w = D.weather;
+    dl += '<br><span class="wx">Nairobi ' + esc(w.max) + "° / " + esc(w.min) + "° · " + esc(w.sky) +
+          (w.rain != null ? " · " + esc(w.rain) + "% chance of rain" : "") + "</span>";
+  }
+  document.getElementById("dateline").innerHTML = dl;
+
+  var hoursOld = (Date.now() - gen.getTime()) / 3600000;
+  if (hoursOld > 20) {
+    var st = document.getElementById("stale");
+    st.style.display = "block";
+    st.textContent = "These stories were collected at " + stamp(gen) + ", " + Math.round(hoursOld) +
+      " hours ago. " + (D.web ? "The automatic update has not run since then; it tries again every few hours."
+                     : D.phone ? "The PC that collects the news may have been off this morning; today's stories appear once it runs."
+                                : "Double-click “Morning News” on your desktop to fetch today's.");
+  }
+
+  // ---- markets (stat tiles: value, change vs previous close, one-month line)
+  var nf = function (v, dp) { return new Intl.NumberFormat("en-GB", {minimumFractionDigits: dp, maximumFractionDigits: dp}).format(v); };
+  function spark(vals) {
+    if (!vals || vals.length < 3) return "";
+    var W = 120, H = 22, lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), r = (hi - lo) || 1;
+    var pts = vals.map(function (v, i) { return [(i / (vals.length - 1)) * (W - 4) + 2, H - 3 - ((v - lo) / r) * (H - 6)]; });
+    var last = pts[pts.length - 1];
+    return '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" aria-hidden="true">' +
+      '<polyline fill="none" stroke="var(--spark)" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" points="' +
+      pts.map(function (p) { return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" ") + '"/>' +
+      '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="2.2" fill="var(--accent)"/></svg>';
+  }
+  var mkHtml = (D.markets || []).map(function (m) {
+    if (m.price == null) return "";
+    var dp = m.unit === "KES" ? 2 : (m.price >= 1000 ? 0 : 2);
+    var val = (m.unit.charAt(0) === "$" ? "$" : "") + nf(m.price, dp);
+    var unit = m.unit === "KES" ? "KES" : (m.unit === "pts" ? "" : m.unit.replace("$", ""));
+    var delta = "", cls = "", title = m.label;
+    if (m.prev) {
+      var ch = m.price - m.prev, pct = ch / m.prev * 100;
+      var dir = Math.abs(pct) < 0.005 ? "flat" : (ch > 0 ? "up" : "down");
+      var arrow = dir === "up" ? "▲" : dir === "down" ? "▼" : "■";
+      if (m.good && dir !== "flat") cls = dir === m.good ? "good" : "bad";
+      delta = arrow + " " + (ch >= 0 ? "+" : "−") + nf(Math.abs(pct), 2) + "%";
+      title += ": " + (ch >= 0 ? "+" : "−") + nf(Math.abs(ch), dp) + " vs previous close";
+      if (m.unit === "KES" && dir !== "flat") title += dir === "up" ? " (shilling weaker)" : " (shilling stronger)";
+    }
+    if (m.trend && m.trend.length > 2) {
+      title += " · 1-month low " + nf(Math.min.apply(null, m.trend), dp) + ", high " + nf(Math.max.apply(null, m.trend), dp);
+    }
+    return '<div class="mk" title="' + esc(title) + '"><div class="l">' + esc(m.label) + '</div><div class="v">' + esc(val) +
+      (unit ? "<small>" + esc(unit) + "</small>" : "") + '</div><div class="d ' + cls + '">' + esc(delta || "—") + "</div>" +
+      spark(m.trend) + "</div>";
+  }).join("");
+  document.getElementById("markets").innerHTML = mkHtml;
+  if (mkHtml) {
+    document.getElementById("mk-note").textContent =
+      "Change vs previous close; the line shows the last month. Green / red = good / bad news for a Kenyan importer (weaker shilling or dearer oil is red).";
+  }
+
+  // ---- stories
+  var lastVisit = Number(store.get("lastVisit") || 0);
+  setTimeout(function () { store.set("lastVisit", String(Date.now())); }, 4000);
+  var sections = D.sections || [];
+  var byId = {};
+  sections.forEach(function (s) { byId[s.id] = s; });
+
+  // The phone copy leaves out Google News's long coded links: search Google News for the headline instead.
+  function linkOf(it) {
+    return it.link || "https://news.google.com/search?q=" + encodeURIComponent('"' + it.title + '"') + "&hl=en-KE&gl=KE&ceid=KE:en";
+  }
+
+  function card(it, opts) {
+    var isNew = lastVisit && it.date && new Date(it.date).getTime() > lastVisit;
+    var badges = (opts.secName ? '<span class="badge b-sec">' + esc(opts.secName) + "</span>" : "") +
+      (isNew ? '<span class="badge b-new">New</span>' : "") +
+      (it.watch ? '<span class="badge b-watch" title="Mentions tyres, fuel, tax, ports, freight or the shilling">Watch</span>' : "");
+    var img = it.image ? '<img class="thumb" src="' + esc(it.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : "";
+    return '<a class="card' + (opts.lead ? " lead" : "") + '" href="' + esc(linkOf(it)) + '" target="_blank" rel="noopener noreferrer">' +
+      '<div class="body"><div class="meta"><span class="src">' + esc(it.source) + "</span><span>" + esc(ago(it.date)) + "</span>" + badges + "</div>" +
+      "<h3>" + esc(it.title) + "</h3>" + (it.summary ? "<p>" + esc(it.summary) + "</p>" : "") + "</div>" + img + "</a>";
+  }
+
+  var tabsEl = document.getElementById("tabs"), grid = document.getElementById("grid"), search = document.getElementById("search");
+  var current = store.get("tab");
+  if (!byId[current]) current = sections.length ? sections[0].id : null;
+
+  tabsEl.innerHTML = sections.map(function (s) {
+    return '<button class="tab" role="tab" data-id="' + esc(s.id) + '">' + esc(s.name) + '<span class="n">' + s.items.length + "</span></button>";
+  }).join("");
+
+  function render() {
+    var q = search.value.trim().toLowerCase();
+    Array.prototype.forEach.call(tabsEl.children, function (b) {
+      b.setAttribute("aria-selected", !q && b.getAttribute("data-id") === current ? "true" : "false");
+    });
+    var html = "";
+    if (q) {
+      var terms = q.split(/\s+/);
+      sections.forEach(function (s) {
+        s.items.forEach(function (it) {
+          var hay = (it.title + " " + (it.summary || "") + " " + it.source).toLowerCase();
+          if (terms.every(function (t) { return hay.indexOf(t) >= 0; })) html += card(it, {secName: s.name});
+        });
+      });
+      if (!html) html = '<div class="empty">No stories match “' + esc(search.value.trim()) + "”.</div>";
+    } else if (current) {
+      var items = byId[current].items;
+      items.forEach(function (it, i) { html += card(it, {lead: i === 0 && !!it.image}); });
+      if (!items.length) html = '<div class="empty">No stories in this section right now.</div>';
+    }
+    grid.innerHTML = html;
+  }
+
+  tabsEl.addEventListener("click", function (e) {
+    var b = e.target.closest(".tab");
+    if (!b) return;
+    current = b.getAttribute("data-id");
+    store.set("tab", current);
+    search.value = "";
+    render();
+  });
+  search.addEventListener("input", render);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "/" && document.activeElement !== search) { e.preventDefault(); search.focus(); }
+    else if (e.key === "Escape" && document.activeElement === search) { search.value = ""; render(); search.blur(); }
+  });
+  render();
+
+  // ---- five things (local AI)
+  if (D.brief && D.brief.points && D.brief.points.length) {
+    document.getElementById("brief").hidden = false;
+    document.getElementById("brief-sub").textContent =
+      "Picked and summarised from this morning's headlines by the local AI on " + (D.phone ? "your" : "this") + " PC (" + D.brief.model +
+      "). It reads headlines only, so open the story before acting on it.";
+    document.getElementById("brief-list").innerHTML = D.brief.points.map(function (p, n) {
+      var s = byId[p.section], it = s && s.items[p.index];
+      if (!it) return "";
+      return '<li data-i="' + n + '"><div><span class="txt">' + esc(p.text) + '</span><a class="from" href="' + esc(linkOf(it)) +
+        '" target="_blank" rel="noopener noreferrer">' + esc(it.source) + ": " + esc(it.title) + " ↗</a></div></li>";
+    }).join("");
+  }
+
+  // ---- footer: sources and their status
+  var st = D.status || [], okN = st.filter(function (x) { return x.ok; }).length;
+  var rows = st.map(function (x) {
+    return "<tr><td>" + esc((byId[x.section] || {}).name || x.section) + "</td><td>" + esc(x.feed) + "</td>" +
+      '<td class="num">' + (x.ok ? x.count : "") + "</td><td class=\"" + (x.ok ? "ok" : "fail") + "\">" +
+      (x.ok ? "OK" : "Failed: " + esc(x.error)) + "</td></tr>";
+  }).join("");
+  document.getElementById("foot").innerHTML =
+    "Collected " + esc(stamp(gen)) + " EAT from " + okN + " of " + st.length + " news feeds. Headlines link to the original publishers; " +
+    "market prices from Yahoo Finance, weather from Open-Meteo. Stories marked <b>Watch</b> mention tyres, fuel, tax, ports, freight or the shilling." +
+    "<details><summary>Sources and status</summary><table><tr><td><b>Section</b></td><td><b>Feed</b></td><td class=\"num\"><b>Stories</b></td><td><b>Status</b></td></tr>" +
+    rows + "</table></details>";
+
+  // ---- read aloud: the browser's own voices, read like a radio bulletin
+  var synth = window.speechSynthesis;
+  if (!synth || !window.SpeechSynthesisUtterance) return;
+  var $ = function (id) { return document.getElementById(id); };
+  var playerEl = $("player"), btnPlay = $("p-play"), selVoice = $("p-voice"), selRate = $("p-rate");
+  var ICON_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
+  var ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+  var P = {queue: [], i: 0, token: 0, paused: false, active: false, voices: [], voice: null, rate: 1, dog: null, u: null, lit: null};
+
+  // Prefer a Kenyan English voice, then British, then any English; natural (online) voices first.
+  function rankVoice(v) {
+    var lang = (v.lang || "").toLowerCase().replace("_", "-"), name = v.name.toLowerCase(), s;
+    if (lang.indexOf("en") !== 0) return -1;
+    s = lang === "en-ke" ? 50 : lang === "en-gb" ? 25 : /^en-(za|ng|tz)/.test(lang) ? 20 : lang === "en-us" ? 10 : 5;
+    if (/natural|online|neural/.test(name)) s += 30;
+    if (/google/.test(name)) s += 12;
+    return s;
+  }
+  function loadVoices() {
+    var all = synth.getVoices().filter(function (v) { return rankVoice(v) >= 0; });
+    all.sort(function (a, b) { return rankVoice(b) - rankVoice(a) || a.name.localeCompare(b.name); });
+    P.voices = all;
+    var saved = store.get("voice");
+    P.voice = all.filter(function (v) { return v.name === saved; })[0] || all[0] || null;
+    selVoice.innerHTML = all.map(function (v, i) {
+      var nice = v.name.replace(/^Microsoft\s+/, "").replace(/\s+-\s+English.*$/, "").replace(/\s*Online\s*\(Natural\)/, " (natural)");
+      return '<option value="' + i + '"' + (v === P.voice ? " selected" : "") + ">" + esc(nice + " · " + v.lang) + "</option>";
+    }).join("") || '<option value="">Default voice</option>';
+  }
+  loadVoices();
+  if (typeof synth.addEventListener === "function") synth.addEventListener("voiceschanged", loadVoices);
+  else synth.onvoiceschanged = loadVoices;
+  selRate.value = store.get("rate") || "1";
+  P.rate = Number(selRate.value) || 1;
+
+  // Money and abbreviations the way a newsreader says them.
+  function speakable(s) {
+    var num = "(\\d[\\d,]*(?:\\.\\d+)?)", ksh = "\\b(?:KShs?|Kshs?|KES|Sh)\\.?\\s?";
+    return String(s)
+      .replace(new RegExp(ksh + num + "\\s?(?:tn|trillion)\\b", "g"), "$1 trillion shillings")
+      .replace(new RegExp(ksh + num + "\\s?(?:bn|billion|b)\\b", "g"), "$1 billion shillings")
+      .replace(new RegExp(ksh + num + "\\s?(?:mn|million|m)\\b", "g"), "$1 million shillings")
+      .replace(new RegExp(ksh + num, "g"), "$1 shillings")
+      .replace(new RegExp("(?:US)?\\$\\s?" + num + "\\s?(?:tn|trillion)\\b", "g"), "$1 trillion dollars")
+      .replace(new RegExp("(?:US)?\\$\\s?" + num + "\\s?(?:bn|billion|b)\\b", "g"), "$1 billion dollars")
+      .replace(new RegExp("(?:US)?\\$\\s?" + num + "\\s?(?:mn|million|m)\\b", "g"), "$1 million dollars")
+      .replace(/(\d)\s?pc\b/g, "$1 percent")
+      .replace(/(\d)\s?bn\b/g, "$1 billion")
+      .replace(/\s+[|–—-]\s+/g, ", ")
+      .replace(/[“”"]/g, "");
+  }
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function money(v, unit, sub) {
+    var w = Math.floor(v + 1e-9), c = Math.round((v - w) * 100);
+    if (c === 100) { w++; c = 0; }
+    return w.toLocaleString("en-GB") + " " + unit + (c ? " and " + c + " " + sub : "");
+  }
+  function moveWords(m) {
+    if (!m.prev) return "";
+    var p = (m.price - m.prev) / m.prev * 100;
+    if (Math.abs(p) < 0.05) return ", little changed";
+    return (p > 0 ? ", up " : ", down ") + Math.abs(p).toFixed(1) + " percent";
+  }
+
+  // A short sting at the start and end, and a soft tick between stories.
+  var actx = null;
+  var STING = {kind: "tone", notes: [[523.25, 0.2, 0.15], [659.25, 0.2, 0.15], [783.99, 0.55, 0.17]]};
+  var TICK = {kind: "tone", notes: [[1046.5, 0.09, 0.05]]};
+  function tone(notes) {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === "suspended") actx.resume();
+    } catch (e) { return Promise.resolve(); }
+    var t = actx.currentTime + 0.03, end = t;
+    notes.forEach(function (n) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = "sine"; o.frequency.value = n[0];
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(n[2], t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + n[1]);
+      o.connect(g); g.connect(actx.destination);
+      o.start(t); o.stop(t + n[1] + 0.05);
+      end = t + n[1]; t += n[1] * 0.75;
+    });
+    return new Promise(function (r) { setTimeout(r, Math.max(0, end - actx.currentTime) * 1000 + 150); });
+  }
+
+  function say(text, label, el) { return {kind: "say", text: speakable(text), label: label || text, el: el || null}; }
+
+  function marketLines() {
+    var m = {}, out = [];
+    (D.markets || []).forEach(function (x) { if (x.price != null) m[x.label] = x; });
+    var usd = m["USD / KES"];
+    if (usd) {
+      var shil = "";
+      if (usd.prev) {
+        var p = (usd.price - usd.prev) / usd.prev * 100;
+        if (Math.abs(p) >= 0.05) shil = ", with the shilling " + (p > 0 ? "weaker" : "stronger") + " by " + Math.abs(p).toFixed(1) + " percent";
+      }
+      out.push("On the currency market, one US dollar buys " + money(usd.price, "shillings", "cents") + shil + ".");
+    }
+    var crosses = [["EUR / KES", "the euro"], ["GBP / KES", "the British pound"], ["CNY / KES", "the Chinese yuan"]]
+      .filter(function (c) { return m[c[0]]; })
+      .map(function (c, n) { return c[1] + (n === 0 ? " is at " : " ") + money(m[c[0]].price, "shillings", "cents"); });
+    if (crosses.length) {
+      var sentence = crosses.length > 1 ? crosses.slice(0, -1).join(", ") + ", and " + crosses[crosses.length - 1] : crosses[0];
+      out.push(cap(sentence) + ".");
+    }
+    if (m["Brent crude"]) out.push("Brent crude oil is at " + money(m["Brent crude"].price, "dollars", "cents") + " a barrel" + moveWords(m["Brent crude"]) + ".");
+    if (m["Gold"]) out.push("Gold is at " + Math.round(m["Gold"].price).toLocaleString("en-GB") + " dollars an ounce" + moveWords(m["Gold"]) + ".");
+    if (m["S&P 500"]) out.push("And on Wall Street, the S and P 500 stands at " + Math.round(m["S&P 500"].price).toLocaleString("en-GB") + " points" + moveWords(m["S&P 500"]) + ".");
+    return out;
+  }
+
+  var INTROS = {"kenya-biz": "In Kenyan business news.", "trade": "In trade and industry.", "kenya": "Around Kenya.",
+                "africa": "From across Africa.", "world-biz": "In world business.", "world": "And around the world."};
+  var TAKE = {"kenya-biz": 4, "trade": 2, "kenya": 2, "africa": 1, "world-biz": 3, "world": 2};
+  // Not worth reading out in a bulletin (they stay on the page).
+  var FLUFF = /\b(podcast|deals?|reviews?|quiz|crossword|horoscope|recipes?|in pictures|photos|video|watch:|live:|opinion|letters|cyber monday|black friday|best .+ to buy|hottest|how to)\b/i;
+  // Read these first in the Trade & Industry part.
+  var TRADE = /\b(tyres?|tires?|rubber|retread\w*|fuel|diesel|petrol|epra|kra|duty|excise|customs|levy|port|freight|shipping|logistics|trucks?|shilling)\b/i;
+
+  function bulletin() {
+    var q = [STING], now = new Date();
+    var h = Number(new Intl.DateTimeFormat("en-GB", {timeZone: TZ, hour: "numeric", hour12: false}).format(now));
+    var day = new Intl.DateTimeFormat("en-GB", {timeZone: TZ, weekday: "long", day: "numeric", month: "long"}).format(now);
+    q.push(say((h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening") + ". This is your Morning Brief for " + day + ".", "Introduction"));
+    if (hoursOld > 20) q.push(say("Please note: these stories were collected " + Math.round(hoursOld) + " hours ago.", "Note"));
+    if (D.weather) {
+      var w = D.weather;
+      q.push(say("The weather in Nairobi today: " + String(w.sky).toLowerCase() + ", with a high of " + w.max + " degrees and a low of " + w.min +
+        (w.rain != null ? ", and a " + w.rain + " percent chance of rain." : "."), "Weather in Nairobi"));
+    }
+    var used = {}, lis = document.querySelectorAll("#brief-list li");
+    if (lis.length) {
+      q.push(TICK);
+      q.push(say("First, " + lis.length + " things to know this morning.", "5 things to know"));
+      Array.prototype.forEach.call(lis, function (li, n) {
+        var p = D.brief.points[Number(li.getAttribute("data-i"))];
+        used[p.section + ":" + p.index] = true;
+        if (n) q.push(TICK);
+        q.push(say(p.text, p.text, li));
+      });
+    }
+    var ml = marketLines();
+    if (ml.length) {
+      q.push(TICK);
+      q.push(say("Now, the markets.", "Markets", $("markets")));
+      ml.forEach(function (t) { q.push(say(t, t, $("markets"))); });
+    }
+    q.push(TICK);
+    q.push(say("Now, the headlines.", "Headlines"));
+    sections.forEach(function (s) {
+      var picked = s.items.map(function (it, i) { return {it: it, i: i}; })
+        .filter(function (x) { return !used[s.id + ":" + x.i] && !FLUFF.test(x.it.title); });
+      if (s.id === "trade") {  // stable: keeps newest-first within each group
+        picked = picked.filter(function (x) { return TRADE.test(x.it.title); })
+          .concat(picked.filter(function (x) { return !TRADE.test(x.it.title); }));
+      }
+      picked = picked.slice(0, TAKE[s.id] || 2);
+      if (!picked.length) return;
+      q.push(say(INTROS[s.id] || s.name + ".", s.name));
+      picked.forEach(function (x, n) {
+        if (n) q.push(TICK);
+        q.push(say(x.it.title + ".", x.it.source + ": " + x.it.title));
+      });
+    });
+    q.push(TICK);
+    q.push(say("That's your Morning Brief. The full stories are on the page. Have a good day.", "End of the bulletin"));
+    q.push(STING);
+    return q;
+  }
+
+  function tabReading() {
+    var q = [], s = byId[current], cards = grid.querySelectorAll(".card"), term = search.value.trim();
+    q.push(STING);
+    if (term) q.push(say("Stories matching " + term + ".", "Search results"));
+    else if (s) q.push(say(s.name + ". The latest stories.", s.name));
+    Array.prototype.slice.call(cards, 0, 12).forEach(function (el, n) {
+      var title = el.querySelector("h3").textContent, src = el.querySelector(".src").textContent, p = el.querySelector("p");
+      if (n) q.push(TICK);
+      q.push(say(title + "." + (n === 0 && p ? " " + p.textContent : ""), src + ": " + title, el));
+    });
+    if (!cards.length) q.push(say("There are no stories here right now.", "Nothing to read"));
+    return q;
+  }
+
+  function setLit(el) {
+    if (P.lit) P.lit.classList.remove("reading");
+    P.lit = el && el.isConnected ? el : null;
+    if (!P.lit) return;
+    P.lit.classList.add("reading");
+    var r = P.lit.getBoundingClientRect();
+    if (r.top < 70 || r.bottom > window.innerHeight - 100) P.lit.scrollIntoView({block: "center", behavior: "smooth"});
+  }
+  function showState() {
+    playerEl.classList.toggle("paused", P.paused);
+    btnPlay.innerHTML = P.paused ? ICON_PLAY : ICON_PAUSE;
+    btnPlay.setAttribute("aria-label", P.paused ? "Play" : "Pause");
+    $("p-state").textContent = P.paused ? "Paused" : "On air";
+    var says = P.queue.filter(function (x) { return x.kind === "say"; }).length;
+    var done = P.queue.slice(0, P.i + 1).filter(function (x) { return x.kind === "say"; }).length;
+    $("p-count").textContent = Math.max(done, 1) + " of " + says;
+  }
+  function step() {
+    clearTimeout(P.dog);
+    if (!P.active || P.paused) return;
+    if (P.i >= P.queue.length) { stop(); return; }
+    var item = P.queue[P.i], tok = ++P.token;
+    function advance() { if (tok === P.token) { clearTimeout(P.dog); P.i++; step(); } }
+    showState();
+    if (item.kind === "tone") { tone(item.notes).then(advance); return; }
+    $("p-text").textContent = item.label;
+    setLit(item.el);
+    var u = new SpeechSynthesisUtterance(item.text);
+    if (P.voice) { u.voice = P.voice; u.lang = P.voice.lang; } else { u.lang = "en-GB"; }
+    u.rate = P.rate;
+    u.onend = function () { if (tok === P.token) { clearTimeout(P.dog); setTimeout(advance, 200); } };
+    u.onerror = function (e) {
+      if (tok !== P.token) return;
+      // An online voice with no internet: fall back to a voice installed on the PC and retry.
+      if (e && e.error !== "interrupted" && e.error !== "canceled" && P.voice && !P.voice.localService) {
+        var local = P.voices.filter(function (v) { return v.localService; })[0];
+        if (local) { P.voice = local; selVoice.value = String(P.voices.indexOf(local)); step(); return; }
+      }
+      advance();
+    };
+    P.u = u;  // keep a reference: Chrome can drop the end event of a collected utterance
+    synth.speak(u);
+    P.dog = setTimeout(advance, 9000 + item.text.length * 150 / P.rate);  // never hang on a lost end event
+  }
+  function start(q) {
+    P.token++; clearTimeout(P.dog); synth.cancel();
+    // iPhones only allow speech that starts inside a tap: speak a silent space now to unlock it.
+    try { var prime = new SpeechSynthesisUtterance(" "); prime.volume = 0; synth.speak(prime); } catch (e) {}
+    // Keep a phone screen on while it reads (most phones stop the voice when the screen locks).
+    if (navigator.wakeLock && !(P.lock && !P.lock.released)) {
+      navigator.wakeLock.request("screen").then(function (l) { P.lock = l; }).catch(function () {});
+    }
+    P.queue = q; P.i = 0; P.paused = false; P.active = true;
+    playerEl.classList.add("on"); document.body.classList.add("playing");
+    step();
+  }
+  function stop() {
+    P.token++; P.active = false; clearTimeout(P.dog); synth.cancel(); setLit(null);
+    playerEl.classList.remove("on"); document.body.classList.remove("playing");
+    if (P.lock) { P.lock.release().catch(function () {}); P.lock = null; }
+  }
+  function togglePause() {
+    if (!P.active) return;
+    if (P.paused) { P.paused = false; step(); }  // resumes from the start of the current item
+    else { P.paused = true; P.token++; clearTimeout(P.dog); synth.cancel(); showState(); }
+  }
+  function skip() {
+    if (!P.active) return;
+    P.token++; clearTimeout(P.dog); synth.cancel();
+    do { P.i++; } while (P.i < P.queue.length && P.queue[P.i].kind !== "say");
+    P.paused = false; step();
+  }
+  function restartCurrent() { if (P.active && !P.paused) { P.token++; clearTimeout(P.dog); synth.cancel(); step(); } }
+
+  $("listen-all").hidden = false;
+  $("listen-tab").hidden = false;
+  $("listen-all").addEventListener("click", function () { start(bulletin()); });
+  $("listen-tab").addEventListener("click", function () { start(tabReading()); });
+  btnPlay.addEventListener("click", togglePause);
+  $("p-next").addEventListener("click", skip);
+  $("p-stop").addEventListener("click", stop);
+  selVoice.addEventListener("change", function () {
+    P.voice = P.voices[Number(selVoice.value)] || null;
+    if (P.voice) store.set("voice", P.voice.name);
+    restartCurrent();
+  });
+  selRate.addEventListener("change", function () {
+    P.rate = Number(selRate.value) || 1;
+    store.set("rate", selRate.value);
+    restartCurrent();
+  });
+  window.addEventListener("beforeunload", function () { synth.cancel(); });
+  window.__morningNewsPlayer = {state: P, bulletin: bulletin, tabReading: tabReading};  // for testing
+}
+})();
+</script>
+</body>
+</html>
