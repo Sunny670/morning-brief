@@ -471,7 +471,9 @@ function boot(D) {
              (cards || '<p class="note">Nothing more from trusted sites in the last 7 days.</p>') +
              (WIDE.hidden ? '<p class="note">' + WIDE.hidden + " results from sites not on the trusted list were left out.</p>" : "");
       } else if (WIDE.q === q && WIDE.state === "failed") {
-        h += '<p class="note">' + esc(WIDE.msg) + "</p>";
+        h += '<p class="note">' + esc(WIDE.msg) + "</p>" +
+             '<a class="listen ghost wider" target="_blank" rel="noopener noreferrer" href="https://news.google.com/search?q=' +
+             encodeURIComponent(search.value.trim()) + '&hl=en-KE&gl=KE&ceid=KE:en">Open this search in Google News (all sites, not checked)</a>';
       }
       h += '<button class="listen ghost wider" type="button" id="wider">Search other news sites for “' + esc(search.value.trim()) + "”</button>";
     }
