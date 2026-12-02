@@ -563,7 +563,7 @@ function boot(D) {
   var rows = st.map(function (x) {
     return "<tr><td>" + esc((byId[x.section] || {}).name || x.section) + "</td><td>" + esc(x.feed) + "</td>" +
       '<td class="num">' + (x.ok ? x.count : "") + '</td><td class="num">' + (x.dropped ? x.dropped : "") +
-      "</td><td class=\"" + (x.ok ? "ok" : "fail") + "\">" + (x.ok ? "OK" : "Failed: " + esc(x.error)) + "</td></tr>";
+      "</td><td class=\"" + (x.ok ? "ok" : "fail") + "\">" + (x.ok ? "OK" + (x.note ? " (" + esc(x.note) + ")" : "") : "Failed: " + esc(x.error)) + "</td></tr>";
   }).join("");
   document.getElementById("foot").innerHTML =
     "Collected " + esc(stamp(gen)) + " EAT from " + okN + " of " + st.length + " news feeds. Headlines link to the original publishers; " +

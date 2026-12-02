@@ -433,13 +433,59 @@ def get_feed(sec_id, name, url):
     return sec_id, name, url, [], f"{type(err).__name__}: {str(err)[:120]}", time.time() - t
 
 
-def get_feeds_in_turn(jobs):
+# The app is built every 30 minutes. Google News refuses servers that ask it too often (HTTP 503),
+# so it is asked at most every GN_ASK_EVERY minutes, and any feed that fails is replaced by its last
+# good copy if that is under STALE_MAX minutes old. The copies live in feed_cache.json beside the app.
+GN_ASK_EVERY = 90
+STALE_MAX = 12 * 60
+
+
+def _dump(x):
+    return {"title": x["title"], "link": x["link"], "source": x["source"], "summary": x["summary"],
+            "image": x["image"], "date": x["date"].isoformat() if x["date"] else None}
+
+
+def _load(d):
+    y = dict(d)
+    y["date"] = datetime.fromisoformat(d["date"]) if d.get("date") else None
+    return y
+
+
+def cache_age(cache, url, now):
+    c = cache.get(url) if cache is not None else None
+    try:
+        return (now - datetime.fromisoformat(c["at"])).total_seconds() / 60 if c else None
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def cached_feed(job, cache, now):
+    """get_feed, plus the saved copies. Returns get_feed's tuple with a note added at the end."""
+    sec_id, name, url = job
+    age = cache_age(cache, url, now)
+    if age is not None and "news.google.com" in url and age < GN_ASK_EVERY:
+        return sec_id, name, url, [_load(d) for d in cache[url]["items"]], None, 0.0, f"saved copy, {int(age)} min old"
+    r = get_feed(*job)
+    if cache is not None:
+        if r[4] is None:
+            keep = now - timedelta(days=5)
+            cache[url] = {"at": now.isoformat(), "items": [_dump(x) for x in r[3] if x["date"] is None or x["date"] > keep]}
+        elif age is not None and age < STALE_MAX:
+            return (sec_id, name, url, [_load(d) for d in cache[url]["items"]], None, r[5],
+                    f"failed just now ({r[4][:50]}); showing its stories from {int(age)} min ago")
+    return r + (None,)
+
+
+def get_feeds_in_turn(jobs, cache=None, now=None):
     """Google News refuses many searches at once (HTTP 429), so ask one at a time."""
-    out = []
-    for i, job in enumerate(jobs):
-        if i:
+    out, asked = [], False
+    for job in jobs:
+        age = cache_age(cache, job[2], now)
+        will_ask = age is None or age >= GN_ASK_EVERY
+        if asked and will_ask:
             time.sleep(1.5)
-        out.append(get_feed(*job))
+        asked = asked or will_ask
+        out.append(cached_feed(job, cache, now))
     return out
 
 
@@ -449,7 +495,7 @@ def similar(a, b):
     return inter >= 3 and inter / min(len(a), len(b)) >= 0.6
 
 
-def collect_news(now):
+def collect_news(now, cache=None):
     jobs = [(s["id"], f[0], f[1]) for s in SECTIONS for f in s["feeds"]]
     group_of = {(s["id"], f[0], f[1]): (f[2] if len(f) > 2 else None) for s in SECTIONS for f in s["feeds"]}
     local = {s["id"] for s in SECTIONS if s.get("local")}
@@ -458,11 +504,11 @@ def collect_news(now):
     results = {}
     status = []
     with cf.ThreadPoolExecutor(max_workers=8) as ex:
-        gn_future = ex.submit(get_feeds_in_turn, gn_jobs)
-        fetched = list(ex.map(lambda j: get_feed(*j), other_jobs)) + gn_future.result()
+        gn_future = ex.submit(get_feeds_in_turn, gn_jobs, cache, now)
+        fetched = list(ex.map(lambda j: cached_feed(j, cache, now), other_jobs)) + gn_future.result()
         order = {j: n for n, j in enumerate(jobs)}
         fetched.sort(key=lambda r: order[(r[0], r[1], r[2])])
-        for sec_id, name, url, items, err, secs in fetched:
+        for sec_id, name, url, items, err, secs, note in fetched:
             got = len(items)
             # Verified sources only: Google News stories must come from a trusted publisher,
             # and sponsored posts and press releases are dropped from every feed.
@@ -483,6 +529,10 @@ def collect_news(now):
                 label = "Google News: " + re.sub(r" when:\d+d$", "", q)
             status.append({"section": sec_id, "feed": label, "ok": err is None, "count": len(items),
                            "dropped": got - len(items), "error": err, "secs": round(secs, 1)})
+            if note:
+                status[-1]["note"] = note
+                if note.startswith("failed"):
+                    log(f"  feed {note}: {label[:60]}")
             if err:
                 log(f"  feed failed: {label[:60]} ({err})")
 
@@ -721,13 +771,13 @@ def build(use_ai=True):
     return write_page(blob) if blob else False
 
 
-def collect(use_ai=True):
+def collect(use_ai=True, cache=None):
     """Fetch everything. Returns (page data as a JSON string, archive rows), or (None, None) if too
-    little came back."""
+    little came back. `cache` (web app only) holds the last good copy of each feed."""
     now = datetime.now(EAT)
     log("Building Morning News")
     with cf.ThreadPoolExecutor(max_workers=3) as ex:
-        f_news = ex.submit(collect_news, now)
+        f_news = ex.submit(collect_news, now, cache)
         f_mk = ex.submit(collect_markets)
         f_wx = ex.submit(collect_weather)
         sections, status, archive = f_news.result()
@@ -798,7 +848,14 @@ def build_site(out_dir, archive_url=None):
     """Build the web app into out_dir: index.html with the latest stories, latest.json (its time
     stamp, which the app checks when opened), archive.json (a week of trusted stories, for search)
     and the files in web/."""
-    blob, rows = collect(use_ai=False)  # the local AI is on the PC, not on GitHub's servers
+    base = archive_url.rsplit("/", 1)[0] + "/" if archive_url else None
+    cache = {}
+    if base:
+        try:
+            cache = json.loads(fetch(base + "feed_cache.json", 20))
+        except Exception as e:
+            log(f"  No saved feed copies ({type(e).__name__}) - asking every feed")
+    blob, rows = collect(use_ai=False, cache=cache)  # the local AI is on the PC, not on GitHub's servers
     if not blob:
         return False
     data = json.loads(blob)
@@ -812,6 +869,7 @@ def build_site(out_dir, archive_url=None):
     out.mkdir(parents=True, exist_ok=True)
     (out / "index.html").write_text(page, encoding="utf-8")
     (out / "latest.json").write_text(json.dumps({"generated": data["generated"]}), encoding="utf-8")
+    (out / "feed_cache.json").write_text(json.dumps(cache, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
     # The archive: this build's stories plus the last published archive, a week deep.
     old = []
