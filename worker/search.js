@@ -85,7 +85,7 @@ export default {
         if (source && title.endsWith(" - " + source)) title = title.slice(0, -(source.length + 3)).trim();
         if (!names.has(norm(source))) { hidden++; continue; }  // not on the trusted list
         const d = new Date(tag(b, "pubDate"));
-        items.push({title, link: tag(b, "link"), source, date: isNaN(d) ? null : d.toISOString()});
+        items.push({title, link: tag(b, "link"), source, date: isNaN(d.getTime()) ? null : d.toISOString()});
       }
       items.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
       const body = JSON.stringify({query: q, items: items.slice(0, 60), hidden});

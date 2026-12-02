@@ -224,7 +224,7 @@ TRUSTED_SITES = {
     "pesacheck.org": "PesaCheck", "africacheck.org": "Africa Check",
 }
 # The app's "Search other news sites" service (worker/search.js on Cloudflare). Empty = GDELT only.
-SEARCH_API = ""
+SEARCH_API = "https://morning-brief-search.morning-brief-ke.workers.dev/search"
 ARCHIVE_DAYS = 7         # how far back the app's search reaches
 ARCHIVE_MAX = 6000       # stories kept in archive.json
 FACT_CHECKERS = {"PesaCheck", "Africa Check"}
