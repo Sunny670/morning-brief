@@ -223,6 +223,8 @@ TRUSTED_SITES = {
     "nature.com": "Nature", "science.org": "Science", "cdc.gov": "CDC", "nih.gov": "NIH", "kffhealthnews.org": "KFF Health News",
     "pesacheck.org": "PesaCheck", "africacheck.org": "Africa Check",
 }
+# The app's "Search other news sites" service (worker/search.js on Cloudflare). Empty = GDELT only.
+SEARCH_API = ""
 ARCHIVE_DAYS = 7         # how far back the app's search reaches
 ARCHIVE_MAX = 6000       # stories kept in archive.json
 FACT_CHECKERS = {"PesaCheck", "Africa Check"}
@@ -861,6 +863,8 @@ def build_site(out_dir, archive_url=None):
     data = json.loads(blob)
     data["web"] = True
     data["sites"] = TRUSTED_SITES  # for the live search's trusted-sites filter
+    if SEARCH_API:
+        data["searchApi"] = SEARCH_API
     blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     page = TEMPLATE.read_text(encoding="utf-8")
     page = page.replace("</title>", "</title>\n" + WEB_HEAD, 1).replace("</body>", WEB_SCRIPT + "\n</body>", 1)
@@ -869,6 +873,8 @@ def build_site(out_dir, archive_url=None):
     out.mkdir(parents=True, exist_ok=True)
     (out / "index.html").write_text(page, encoding="utf-8")
     (out / "latest.json").write_text(json.dumps({"generated": data["generated"]}), encoding="utf-8")
+    # The trusted publishers, for the search service on Cloudflare (one list, kept here).
+    (out / "trusted.json").write_text(json.dumps({"names": sorted(TRUSTED)}), encoding="utf-8")
     (out / "feed_cache.json").write_text(json.dumps(cache, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
     # The archive: this build's stories plus the last published archive, a week deep.

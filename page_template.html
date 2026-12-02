@@ -413,22 +413,10 @@ function boot(D) {
     lastWide = Date.now();
     WIDE = {q: q, state: "loading", items: [], hidden: 0, msg: ""};
     render();
-    var url = "https://api.gdeltproject.org/api/v2/doc/doc?format=json&mode=artlist&maxrecords=150&sort=datedesc&timespan=7d&query=" +
-              encodeURIComponent(q + " sourcelang:english");
-    var ctrl = window.AbortController ? new AbortController() : null;
-    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 25000);
-    fetch(url, ctrl ? {signal: ctrl.signal} : {})
-      .then(function (r) { if (r.status === 429) throw new Error("busy"); return r.text(); })
-      .then(function (txt) {
-        var J;
-        try { J = JSON.parse(txt); } catch (e) { throw new Error(txt.replace(/\s+/g, " ").slice(0, 120) || "no answer"); }
-        var keep = [], hidden = 0;
-        (J.articles || []).forEach(function (a) {
-          var name = siteName(a.domain);
-          if (!name) { hidden++; return; }  // not on the trusted list
-          keep.push({title: a.title, link: a.url, source: name, date: gdeltDate(a.seendate), summary: ""});
-        });
-        if (WIDE.q === q) { WIDE = {q: q, state: "done", items: keep, hidden: hidden, msg: ""}; render(); }
+    // First our own search service on Cloudflare (Google News, trusted publishers only), then GDELT.
+    (D.searchApi ? ownSearch(q).catch(function () { return gdeltSearch(q); }) : gdeltSearch(q))
+      .then(function (res) {
+        if (WIDE.q === q) { WIDE = {q: q, state: "done", items: res.items, hidden: res.hidden, msg: ""}; render(); }
       })
       .catch(function (e) {
         if (WIDE.q !== q) return;
@@ -439,8 +427,39 @@ function boot(D) {
           : "The news search could not run that search (" + (e && e.message || "no answer") + ").";
         WIDE = {q: q, state: "failed", items: [], hidden: 0, msg: msg};
         render();
-      })
-      .then(function () { clearTimeout(timer); });
+      });
+  }
+  function timedFetch(url, ms) {
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, ms);
+    return fetch(url, ctrl ? {signal: ctrl.signal} : {}).then(function (r) { clearTimeout(timer); return r; },
+                                                             function (e) { clearTimeout(timer); throw e; });
+  }
+  function ownSearch(q) {
+    return timedFetch(D.searchApi + "?q=" + encodeURIComponent(q), 15000)
+      .then(function (r) { return r.json(); })
+      .then(function (J) {
+        if (J.error || !J.items) throw new Error(J.error || "no answer");
+        return {items: J.items.map(function (a) { return {title: a.title, link: a.link, source: a.source, date: a.date, summary: ""}; }),
+                hidden: J.hidden || 0};
+      });
+  }
+  function gdeltSearch(q) {
+    var url = "https://api.gdeltproject.org/api/v2/doc/doc?format=json&mode=artlist&maxrecords=150&sort=datedesc&timespan=7d&query=" +
+              encodeURIComponent(q + " sourcelang:english");
+    return timedFetch(url, 25000)
+      .then(function (r) { if (r.status === 429) throw new Error("busy"); return r.text(); })
+      .then(function (txt) {
+        var J;
+        try { J = JSON.parse(txt); } catch (e) { throw new Error(txt.replace(/\s+/g, " ").slice(0, 120) || "no answer"); }
+        var keep = [], hidden = 0;
+        (J.articles || []).forEach(function (a) {
+          var name = siteName(a.domain);
+          if (!name) { hidden++; return; }  // not on the trusted list
+          keep.push({title: a.title, link: a.url, source: name, date: gdeltDate(a.seendate), summary: ""});
+        });
+        return {items: keep, hidden: hidden};
+      });
   }
   function moreHtml(q, match, shown) {
     var h = "";
