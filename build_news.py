@@ -154,6 +154,8 @@ sports illustrated|fox sports|sportstar|cbs sports|nbc sports|talksport|yahoo sp
 pesacheck|africa check
 """.replace("\n", "").split("|"))
 FACT_CHECKERS = {"PesaCheck", "Africa Check"}
+FACT_VERDICT = re.compile(r"(FALSE|FAKE|HOAX|ALTERED|MISLEADING|PARTLY FALSE|PARTLY TRUE|TRUE|SATIRE|UNPROVEN|"
+                          r"MISSING CONTEXT|SCAM|IMPOSTER|DOCTORED|FABRICATED|INACCURATE|CORRECT)\b")
 SPONSORED = re.compile(r"sponsored|partner content|paid post|advertorial|press release|brand ?voice|"
                        r"/partner-content/|/sponsored/|/brandvoice/", re.I)
 OPINION_URL = re.compile(r"/(opinions?|blogs-opinion|commentisfree|comment|columnists?|op-?eds?|editorials?|letters)/", re.I)
@@ -417,6 +419,8 @@ def collect_news(now):
                 d = now  # some feeds stamp stories in the future
             if d is not None and d < cutoff and not (x["source"] in FACT_CHECKERS and d > now - timedelta(days=7)):
                 continue  # fact-checks stay for a week: a rumour keeps going round
+            if x["source"] in FACT_CHECKERS and not FACT_VERDICT.match(x["title"]):
+                continue  # PesaCheck also writes in Somali, Swahili and Amharic; keep the English ones
             x["date"] = d
             pool.append(x)
             if x["source"] not in FACT_CHECKERS:
@@ -435,7 +439,7 @@ def collect_news(now):
             if per_source.get(x["source"], 0) >= (6 if fc else MAX_PER_SOURCE):
                 continue
             g = x.get("grp") if groups else None
-            if per_group.get(g, 0) >= cap:
+            if groups and per_group.get(g, 0) >= cap:  # Sport: 20 Kenyan + 20 international
                 continue
             per_source[x["source"]] = per_source.get(x["source"], 0) + 1
             per_group[g] = per_group.get(g, 0) + 1
