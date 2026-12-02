@@ -100,6 +100,12 @@ h1{font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:clamp(3
 .b-op{background:var(--chip);color:var(--muted)}
 .b-fc{background:var(--accent-soft);color:var(--accent)}
 .also{font-size:12px;color:var(--good);margin-top:4px}
+.wide{grid-column:1/-1;display:grid;grid-template-columns:inherit;gap:12px}
+.wide .grp,.wide .note,.wide .wider{grid-column:1/-1}
+.note{color:var(--muted);font-size:13.5px;margin:4px 0}
+.wider{justify-self:start;margin:6px 0 0}
+.fresh{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);z-index:30;border:0;border-radius:999px;
+  background:var(--accent);color:var(--on-accent);font:inherit;font-size:14px;font-weight:600;padding:8px 16px;box-shadow:0 4px 14px rgba(0,0,0,.2);cursor:pointer;white-space:nowrap}
 .grp{grid-column:1/-1;font-family:Georgia,serif;font-size:19px;margin:6px 0 -2px;padding-bottom:4px;border-bottom:1px solid var(--line)}
 .empty{grid-column:1/-1;color:var(--muted);text-align:center;padding:40px 0}
 
@@ -269,7 +275,7 @@ function boot(D) {
   // ---- masthead
   var gen = new Date(D.generated);
   var dl = '<span class="day">' + esc(fmtDay.format(new Date())) + " " + esc(fmtDate.format(new Date())) + "</span>" +
-           "Updated " + esc(stamp(gen)) + " EAT";
+           "Updated " + esc(stamp(gen)) + " EAT" + (D.web ? " · " + esc(ago(D.generated).split(" · ")[0]) : "");
   if (D.weather) {
     var w = D.weather;
     dl += '<br><span class="wx">Nairobi ' + esc(w.max) + "° / " + esc(w.min) + "° · " + esc(w.sky) +
@@ -363,6 +369,115 @@ function boot(D) {
     return '<button class="tab" role="tab" data-id="' + esc(s.id) + '">' + esc(s.name) + '<span class="n">' + s.items.length + "</span></button>";
   }).join("");
 
+  // ---- search. The app (D.web) also searches the week's archive and, on request, other trusted news
+  // sites through GDELT, a free public news index that the browser may ask directly.
+  var ARCH = {state: "idle", items: []};
+  var WIDE = {q: "", state: "idle", items: [], hidden: 0, msg: ""};
+  var lastWide = 0;
+  function keyOf(it) { return String(it.title).toLowerCase().replace(/[^a-z0-9]+/g, ""); }
+  function loadArchive() {
+    if (!D.web || ARCH.state !== "idle") return;
+    ARCH.state = "loading";
+    fetch("archive.json")
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (A) {
+        ARCH.items = (A.items || []).map(function (r) {
+          return {date: r[0] + ":00+03:00", sec: r[1], source: r[2], title: r[3], link: r[4]};
+        });
+        ARCH.state = "ready";
+      })
+      .catch(function () { ARCH.state = "failed"; })
+      .then(function () { if (search.value.trim()) render(); });
+  }
+  function siteName(domain) {
+    domain = String(domain || "").toLowerCase().replace(/^www\./, "");
+    var sites = D.sites || {};
+    if (sites[domain]) return sites[domain];
+    for (var d in sites) if (domain.slice(-(d.length + 1)) === "." + d) return sites[d];
+    return null;
+  }
+  function gdeltDate(s) {
+    var m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(s || "");
+    return m ? m[1] + "-" + m[2] + "-" + m[3] + "T" + m[4] + ":" + m[5] + ":" + m[6] + "Z" : null;
+  }
+  function searchWide() {
+    var q = search.value.trim().toLowerCase();
+    if (!q || !D.web) return;
+    var wait = 5500 - (Date.now() - lastWide);
+    if (wait > 0) {
+      WIDE = {q: q, state: "failed", items: [], hidden: 0,
+              msg: "The news search allows one search every 5 seconds. Try again in " + Math.ceil(wait / 1000) + " seconds."};
+      render();
+      return;
+    }
+    lastWide = Date.now();
+    WIDE = {q: q, state: "loading", items: [], hidden: 0, msg: ""};
+    render();
+    var url = "https://api.gdeltproject.org/api/v2/doc/doc?format=json&mode=artlist&maxrecords=150&sort=datedesc&timespan=7d&query=" +
+              encodeURIComponent(q + " sourcelang:english");
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 25000);
+    fetch(url, ctrl ? {signal: ctrl.signal} : {})
+      .then(function (r) { if (r.status === 429) throw new Error("busy"); return r.text(); })
+      .then(function (txt) {
+        var J;
+        try { J = JSON.parse(txt); } catch (e) { throw new Error(txt.replace(/\s+/g, " ").slice(0, 120) || "no answer"); }
+        var keep = [], hidden = 0;
+        (J.articles || []).forEach(function (a) {
+          var name = siteName(a.domain);
+          if (!name) { hidden++; return; }  // not on the trusted list
+          keep.push({title: a.title, link: a.url, source: name, date: gdeltDate(a.seendate), summary: ""});
+        });
+        if (WIDE.q === q) { WIDE = {q: q, state: "done", items: keep, hidden: hidden, msg: ""}; render(); }
+      })
+      .catch(function (e) {
+        if (WIDE.q !== q) return;
+        var msg = e && e.message === "busy" ? "The news search is busy right now. Try again in a minute."
+          : e && e.name === "AbortError" ? "The news search took too long to answer. Try again in a minute."
+          : navigator.onLine === false ? "There is no internet connection."
+          : e && e.name === "TypeError" ? "The news search did not answer (it may be busy). Try again in a minute."
+          : "The news search could not run that search (" + (e && e.message || "no answer") + ").";
+        WIDE = {q: q, state: "failed", items: [], hidden: 0, msg: msg};
+        render();
+      })
+      .then(function () { clearTimeout(timer); });
+  }
+  function moreHtml(q, match, shown) {
+    var h = "";
+    if (ARCH.state === "ready") {
+      var older = "", m = 0;
+      ARCH.items.forEach(function (it) {
+        if (m >= 60 || shown[keyOf(it)] || !match(it.title + " " + it.source)) return;
+        shown[keyOf(it)] = 1;
+        m++;
+        older += card(it, {secName: (byId[it.sec] || {}).name});
+      });
+      if (m) h += '<h2 class="grp">Earlier this week (' + m + (m >= 60 ? "+" : "") + ")</h2>" + older;
+    } else if (ARCH.state === "loading") {
+      h += '<p class="note">Searching this week’s stories…</p>';
+    }
+    if (WIDE.q === q && WIDE.state === "loading") {
+      h += '<p class="note">Searching other news sites…</p>';
+    } else {
+      if (WIDE.q === q && WIDE.state === "done") {
+        var cards = "", c = 0;
+        WIDE.items.forEach(function (it) {
+          if (c >= 40 || shown[keyOf(it)]) return;
+          shown[keyOf(it)] = 1;
+          c++;
+          cards += card(it, {});
+        });
+        h += '<h2 class="grp">From other trusted news sites (' + c + ")</h2>" +
+             (cards || '<p class="note">Nothing more from trusted sites in the last 7 days.</p>') +
+             (WIDE.hidden ? '<p class="note">' + WIDE.hidden + " results from sites not on the trusted list were left out.</p>" : "");
+      } else if (WIDE.q === q && WIDE.state === "failed") {
+        h += '<p class="note">' + esc(WIDE.msg) + "</p>";
+      }
+      h += '<button class="listen ghost wider" type="button" id="wider">Search other news sites for “' + esc(search.value.trim()) + "”</button>";
+    }
+    return '<div class="wide">' + h + "</div>";
+  }
+
   function render() {
     var q = search.value.trim().toLowerCase();
     Array.prototype.forEach.call(tabsEl.children, function (b) {
@@ -370,19 +485,27 @@ function boot(D) {
     });
     var html = "";
     if (q) {
-      var terms = q.split(/\s+/);
+      var terms = q.split(/\s+/), shown = {}, n = 0;
+      var match = function (text) {
+        text = text.toLowerCase();
+        return terms.every(function (t) { return text.indexOf(t) >= 0; });
+      };
       sections.forEach(function (s) {
         s.items.forEach(function (it) {
-          var hay = (it.title + " " + (it.summary || "") + " " + it.source).toLowerCase();
-          if (terms.every(function (t) { return hay.indexOf(t) >= 0; })) html += card(it, {secName: s.name});
+          if (match(it.title + " " + (it.summary || "") + " " + it.source)) {
+            html += card(it, {secName: s.name});
+            shown[keyOf(it)] = 1;
+            n++;
+          }
         });
       });
-      if (!html) html = '<div class="empty">No stories match “' + esc(search.value.trim()) + "”.</div>";
+      if (D.web) html += moreHtml(q, match, shown);
+      else if (!n) html = '<div class="empty">No stories match “' + esc(search.value.trim()) + "”.</div>";
     } else if (current) {
-      var items = byId[current].items, lastGrp = null;
+      var items = byId[current].items, lastGrp = null, names = byId[current].groupNames || {};
       items.forEach(function (it, i) {
-        if (it.grp && it.grp !== lastGrp) {  // Sport: Kenyan stories, then international
-          html += '<h2 class="grp">' + esc(GROUP_NAMES[it.grp] || it.grp) + "</h2>";
+        if (it.grp && it.grp !== lastGrp) {  // Kenyan stories, then international; fact checks last
+          html += '<h2 class="grp">' + esc(names[it.grp] || GROUP_NAMES[it.grp] || it.grp) + "</h2>";
           lastGrp = it.grp;
         }
         html += card(it, {lead: i === 0 && !!it.image});
@@ -400,7 +523,19 @@ function boot(D) {
     search.value = "";
     render();
   });
-  search.addEventListener("input", render);
+  search.addEventListener("input", function () { loadArchive(); render(); });
+  search.addEventListener("focus", loadArchive);
+  search.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); search.blur(); searchWide(); }  // Enter also asks other news sites
+  });
+  grid.addEventListener("click", function (e) {
+    if (e.target.closest && e.target.closest("#wider")) { e.preventDefault(); searchWide(); }
+  });
+  if (D.web) {
+    search.placeholder = "Search the news  ( / )";
+    search.setAttribute("aria-label", "Search the news");
+    search.setAttribute("enterkeyhint", "search");
+  }
   document.addEventListener("keydown", function (e) {
     if (e.key === "/" && document.activeElement !== search) { e.preventDefault(); search.focus(); }
     else if (e.key === "Escape" && document.activeElement === search) { search.value = ""; render(); search.blur(); }
@@ -435,6 +570,8 @@ function boot(D) {
     "Stories that Google News finds on other sites (blogs, betting tips, copy sites) are left out, and so are sponsored posts and press releases. " +
     "<b>✓ Also reported by</b> lists other outlets that carried the same story. <b>Opinion</b> marks comment pieces, and <b>Fact check</b> marks " +
     "PesaCheck's verdicts on claims going round in Kenya. No one can check every story, so for anything important, open the original and look for the ✓ line.</p>" +
+    (D.web ? "<p><b>Search</b> looks through every trusted story of the last 7 days that the app has collected. <b>Search other news sites</b> " +
+             "(or Enter) asks GDELT, a free public news index, which receives your search words; only results from trusted sites are shown.</p>" : "") +
     "<details><summary>Sources and status</summary><table><tr><td><b>Section</b></td><td><b>Feed</b></td><td class=\"num\"><b>Stories</b></td>" +
     "<td class=\"num\"><b>Left out</b></td><td><b>Status</b></td></tr>" + rows + "</table></details>";
 
@@ -554,8 +691,9 @@ function boot(D) {
 
   var INTROS = {"kenya-biz": "In Kenyan business news.", "trade": "In trade and industry.", "kenya": "Around Kenya.",
                 "africa": "From across Africa.", "world-biz": "In world business.", "world": "Around the world.",
-                "sport": "And finally, sport."};
-  var TAKE = {"kenya-biz": 4, "trade": 2, "kenya": 2, "africa": 1, "world-biz": 3, "world": 2, "sport": 4};
+                "tech": "In technology.", "health": "In health news.", "sport": "And finally, sport."};
+  var TAKE = {"kenya-biz": 4, "trade": 2, "kenya": 2, "africa": 1, "world-biz": 3, "world": 2,
+              "tech": 2, "health": 2, "sport": 4};
   // Live blogs ("... – live", "... LIVE!") are not headlines worth reading out.
   var LIVE_BLOG = /(\s[–-]\s*(live|as it happened)|\blive!?)\s*$/i;
   // Not worth reading out in a bulletin (they stay on the page).
@@ -602,9 +740,10 @@ function boot(D) {
         picked = picked.filter(function (x) { return TRADE.test(x.it.title); })
           .concat(picked.filter(function (x) { return !TRADE.test(x.it.title); }));
       }
-      if (s.id === "sport") {  // two from Kenya, two from abroad
-        picked = picked.filter(function (x) { return x.it.grp === "Kenya"; }).slice(0, 2)
-          .concat(picked.filter(function (x) { return x.it.grp !== "Kenya"; }).slice(0, 2));
+      if (s.groupNames) {  // Technology, Health, Sport: half from Kenya, half from abroad
+        var take = TAKE[s.id] || 2, home = Math.ceil(take / 2);
+        picked = picked.filter(function (x) { return x.it.grp === "Kenya"; }).slice(0, home)
+          .concat(picked.filter(function (x) { return x.it.grp !== "Kenya"; }).slice(0, take - home));
       }
       picked = picked.slice(0, TAKE[s.id] || 2);
       if (!picked.length) return;
@@ -612,7 +751,7 @@ function boot(D) {
       var lastGrp = null;
       picked.forEach(function (x, n) {
         if (n) q.push(TICK);
-        if (s.id === "sport" && x.it.grp !== lastGrp && n) q.push(say(x.it.grp === "Kenya" ? "At home." : "Internationally.", "Sport"));
+        if (s.groupNames && x.it.grp !== lastGrp && n) q.push(say(x.it.grp === "Kenya" ? "Closer to home." : "Internationally.", s.name));
         lastGrp = x.it.grp;
         q.push(say(x.it.title + ".", x.it.source + ": " + x.it.title));
       });

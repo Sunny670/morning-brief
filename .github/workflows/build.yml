@@ -1,12 +1,12 @@
 # Builds the Morning Brief web app and publishes it to the gh-pages branch (GitHub Pages).
-# Times are UTC: Nairobi is UTC+3, so these runs land at about 05:30, 09:00, 12:00, 15:00 and 18:00.
+# Times are UTC (Nairobi is UTC+3): every 30 minutes from 05:00 to 23:30 Nairobi time, hourly overnight.
 # GitHub can start scheduled runs 5-30 minutes late. "Run workflow" on the Actions tab runs it now.
 name: Build Morning Brief
 
 on:
   schedule:
-    - cron: "30 2 * * *"
-    - cron: "0 6,9,12,15 * * *"
+    - cron: "0,30 2-20 * * *"
+    - cron: "0 21,22,23,0,1 * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -29,8 +29,11 @@ jobs:
         with:
           python-version: "3.12"
 
+      # The previous archive.json (a week of stories for the app's search) is added to each build.
       - name: Collect the news and build the app
-        run: python build_news.py --site site
+        run: |
+          OWNER=$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')
+          python build_news.py --site site --archive-url "https://${OWNER}.github.io/${GITHUB_REPOSITORY#*/}/archive.json"
 
       # A fresh one-commit branch each time: the history does not grow, and the push keeps the
       # repository active (GitHub pauses scheduled runs after 60 days without activity).

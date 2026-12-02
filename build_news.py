@@ -115,7 +115,31 @@ SECTIONS = [
         ("BBC World", "https://feeds.bbci.co.uk/news/world/rss.xml"),
         ("Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml"),
     ]},
-    {"id": "sport", "name": "Sport", "hours": 36, "groups": ["Kenya", "International"], "feeds": [
+    {"id": "tech", "name": "Technology", "hours": 36, "groups": ["Kenya", "International"],
+     "groupNames": {"Kenya": "Kenya & Africa", "International": "International"}, "feeds": [
+        ("TechCabal", "https://techcabal.com/feed/", "Kenya"),
+        ("Google News", gn('Kenya (technology OR Safaricom OR fintech OR startup OR "M-Pesa" OR telecoms OR Airtel '
+                           'OR "data centre" OR cybersecurity)', 2), "Kenya"),
+        ("BBC Technology", "https://feeds.bbci.co.uk/news/technology/rss.xml", "International"),
+        ("The Guardian", "https://www.theguardian.com/uk/technology/rss", "International"),
+        ("Ars Technica", "https://feeds.arstechnica.com/arstechnica/index", "International"),
+        ("The Verge", "https://www.theverge.com/rss/index.xml", "International"),
+        ("TechCrunch", "https://techcrunch.com/feed/", "International"),
+        ("MIT Technology Review", "https://www.technologyreview.com/feed/", "International"),
+    ]},
+    {"id": "health", "name": "Health", "hours": 48, "groups": ["Kenya", "International"],
+     "groupNames": {"Kenya": "Kenya & Africa", "International": "International"}, "feeds": [
+        ("Google News", gn('Kenya (health OR hospital OR SHA OR "Social Health Authority" OR disease OR outbreak '
+                           'OR "Ministry of Health" OR doctors OR nurses)', 2), "Kenya"),
+        ("Health Policy Watch", "https://healthpolicy-watch.news/feed/", "International"),
+        ("BBC Health", "https://feeds.bbci.co.uk/news/health/rss.xml", "International"),
+        ("The Guardian", "https://www.theguardian.com/society/health/rss", "International"),
+        ("STAT", "https://www.statnews.com/feed/", "International"),
+        ("NPR Health", "https://feeds.npr.org/1128/rss.xml", "International"),
+        ("WHO", "https://www.who.int/rss-feeds/news-english.xml", "International"),
+    ]},
+    {"id": "sport", "name": "Sport", "hours": 36, "groups": ["Kenya", "International"],
+     "groupNames": {"Kenya": "Kenyan sport", "International": "International sport"}, "feeds": [
         ("The Standard", "https://www.standardmedia.co.ke/rss/sports.php", "Kenya"),
         ("Capital FM Sport", "https://www.capitalfm.co.ke/sports/feed/", "Kenya"),
         ("Google News", gn('Kenya (football OR athletics OR rugby OR "Harambee Stars" OR marathon OR FKF OR '
@@ -151,8 +175,56 @@ s&p global|lloyd's list|the loadstar|splash247|seatrade maritime|freightwaves|th
 sky sports|espn|espn uk|espncricinfo|goal.com|the athletic|fifa|uefa|uefa.com|cafonline|caf|premier league|
 world athletics|olympics.com|nba.com|formula 1|formula1.com|wrc.com|pga tour|wta tennis|atp tour|world rugby|
 sports illustrated|fox sports|sportstar|cbs sports|nbc sports|talksport|yahoo sports|rugbypass|
-pesacheck|africa check
+pesacheck|africa check|
+techcabal|techweez|hapakenya|the kenyan wallstreet|the verge|techcrunch|ars technica|wired|mit technology review|
+rest of world|engadget|who|world health organization|who | regional office for africa|stat|stat news|
+health policy watch|the lancet|nature|science|cdc|nih|kff health news|npr health
 """.replace("\n", "").split("|"))
+
+# The same newsrooms by web address, for the app's live search (GDELT reports the site, not the name).
+TRUSTED_SITES = {
+    "nation.africa": "Daily Nation", "businessdailyafrica.com": "Business Daily", "standardmedia.co.ke": "The Standard",
+    "the-star.co.ke": "The Star", "citizen.digital": "Citizen Digital", "capitalfm.co.ke": "Capital FM",
+    "theeastafrican.co.ke": "The EastAfrican", "pd.co.ke": "People Daily", "kbc.co.ke": "KBC",
+    "ntvkenya.co.ke": "NTV Kenya", "k24tv.co.ke": "K24", "kenyans.co.ke": "Kenyans.co.ke", "kna.co.ke": "Kenya News Agency",
+    "kenyanwallstreet.com": "The Kenyan Wall Street", "tv47.digital": "TV47", "cnbcafrica.com": "CNBC Africa",
+    "monitor.co.ug": "Daily Monitor", "thecitizen.co.tz": "The Citizen", "newvision.co.ug": "New Vision",
+    "techcabal.com": "TechCabal", "techweez.com": "Techweez", "hapakenya.com": "HapaKenya",
+    "africanews.com": "Africanews", "theafricareport.com": "The Africa Report", "semafor.com": "Semafor",
+    "mg.co.za": "Mail & Guardian", "news24.com": "News24", "iol.co.za": "IOL", "dailymaverick.co.za": "Daily Maverick",
+    "moneyweb.co.za": "Moneyweb", "businesstech.co.za": "BusinessTech", "engineeringnews.co.za": "Engineering News",
+    "businessday.ng": "BusinessDay", "premiumtimesng.com": "Premium Times", "punchng.com": "Punch",
+    "guardian.ng": "The Guardian Nigeria", "thisdaylive.com": "ThisDay", "channelstv.com": "Channels TV",
+    "dailytrust.com": "Daily Trust", "myjoyonline.com": "MyJoyOnline", "graphic.com.gh": "Graphic Online",
+    "africa.businessinsider.com": "Business Insider Africa", "bbc.co.uk": "BBC", "bbc.com": "BBC",
+    "reuters.com": "Reuters", "apnews.com": "AP", "france24.com": "France 24", "dw.com": "DW",
+    "aljazeera.com": "Al Jazeera", "ft.com": "Financial Times", "economist.com": "The Economist",
+    "bloomberg.com": "Bloomberg", "cnbc.com": "CNBC", "theguardian.com": "The Guardian", "nytimes.com": "New York Times",
+    "washingtonpost.com": "Washington Post", "wsj.com": "Wall Street Journal", "thetimes.co.uk": "The Times",
+    "independent.co.uk": "The Independent", "news.sky.com": "Sky News", "cnn.com": "CNN", "abcnews.go.com": "ABC News",
+    "cbsnews.com": "CBS News", "nbcnews.com": "NBC News", "npr.org": "NPR", "pbs.org": "PBS", "euronews.com": "Euronews",
+    "telegraph.co.uk": "The Telegraph", "politico.com": "Politico", "politico.eu": "Politico", "axios.com": "Axios",
+    "finance.yahoo.com": "Yahoo Finance", "asia.nikkei.com": "Nikkei Asia", "scmp.com": "South China Morning Post",
+    "thehindu.com": "The Hindu", "hindustantimes.com": "Hindustan Times", "livemint.com": "Mint",
+    "thenationalnews.com": "The National", "time.com": "TIME", "voanews.com": "VOA", "news.un.org": "UN News",
+    "tyrepress.com": "Tyrepress", "tirebusiness.com": "Tire Business", "tyresandaccessories.co.uk": "Tyres & Accessories",
+    "tirereview.com": "Tire Review", "rubbernews.com": "Rubber News", "argusmedia.com": "Argus",
+    "spglobal.com": "S&P Global", "lloydslist.com": "Lloyd's List", "theloadstar.com": "The Loadstar",
+    "splash247.com": "Splash247", "freightwaves.com": "FreightWaves", "maritime-executive.com": "Maritime Executive",
+    "skysports.com": "Sky Sports", "espn.com": "ESPN", "espncricinfo.com": "ESPNcricinfo", "goal.com": "Goal",
+    "theathletic.com": "The Athletic", "fifa.com": "FIFA", "uefa.com": "UEFA", "cafonline.com": "CAF",
+    "premierleague.com": "Premier League", "worldathletics.org": "World Athletics", "olympics.com": "Olympics.com",
+    "nba.com": "NBA", "formula1.com": "Formula 1", "wrc.com": "WRC", "world.rugby": "World Rugby", "si.com": "Sports Illustrated",
+    "foxsports.com": "Fox Sports", "cbssports.com": "CBS Sports", "nbcsports.com": "NBC Sports", "talksport.com": "talkSPORT",
+    "sports.yahoo.com": "Yahoo Sports", "rugbypass.com": "RugbyPass", "theverge.com": "The Verge",
+    "techcrunch.com": "TechCrunch", "arstechnica.com": "Ars Technica", "wired.com": "WIRED",
+    "technologyreview.com": "MIT Technology Review", "restofworld.org": "Rest of World", "engadget.com": "Engadget",
+    "who.int": "WHO", "statnews.com": "STAT", "healthpolicy-watch.news": "Health Policy Watch", "thelancet.com": "The Lancet",
+    "nature.com": "Nature", "science.org": "Science", "cdc.gov": "CDC", "nih.gov": "NIH", "kffhealthnews.org": "KFF Health News",
+    "pesacheck.org": "PesaCheck", "africacheck.org": "Africa Check",
+}
+ARCHIVE_DAYS = 7         # how far back the app's search reaches
+ARCHIVE_MAX = 6000       # stories kept in archive.json
 FACT_CHECKERS = {"PesaCheck", "Africa Check"}
 FACT_VERDICT = re.compile(r"(FALSE|FAKE|HOAX|ALTERED|MISLEADING|PARTLY FALSE|PARTLY TRUE|TRUE|SATIRE|UNPROVEN|"
                           r"MISSING CONTEXT|SCAM|IMPOSTER|DOCTORED|FABRICATED|INACCURATE|CORRECT)\b")
@@ -160,7 +232,11 @@ SPONSORED = re.compile(r"sponsored|partner content|paid post|advertorial|press r
                        r"/partner-content/|/sponsored/|/brandvoice/", re.I)
 OPINION_URL = re.compile(r"/(opinions?|blogs-opinion|commentisfree|comment|columnists?|op-?eds?|editorials?|letters)/", re.I)
 OPINION_TITLE = re.compile(r"^(opinion|op-?ed|comment|editorial|letters?)\s*[:|–-]|\|\s*(opinion|comment)\b", re.I)
-SPORT_URL = re.compile(r"/sports?/", re.I)
+# Stories in the news feeds whose web address shows a topic move to that topic's tab.
+TOPIC_URLS = [(re.compile(r"/sports?/", re.I), "sport"),
+              (re.compile(r"/(tech|technology|science-and-technology)/", re.I), "tech"),
+              (re.compile(r"/(health|health-fitness|healthcare)/", re.I), "health")]
+TOPIC_TABS = {"sport", "tech", "health"}
 
 
 def norm_source(source):
@@ -395,8 +471,11 @@ def collect_news(now):
             for x in items:
                 x["grp"] = group_of[(sec_id, name, url)]
                 dest = sec_id
-                if sec_id != "sport" and SPORT_URL.search(urllib.parse.urlparse(x["link"]).path):
-                    dest, x["grp"] = "sport", ("Kenya" if sec_id in local else "International")
+                path = urllib.parse.urlparse(x["link"]).path
+                for pattern, tab in TOPIC_URLS:  # e.g. Nation's sport and health pages go to their tabs
+                    if sec_id not in TOPIC_TABS and pattern.search(path):
+                        dest, x["grp"] = tab, ("Kenya" if sec_id in local else "International")
+                        break
                 results.setdefault(dest, []).append(x)
             label = name
             if name == "Google News":
@@ -406,6 +485,14 @@ def collect_news(now):
                            "dropped": got - len(items), "error": err, "secs": round(secs, 1)})
             if err:
                 log(f"  feed failed: {label[:60]} ({err})")
+
+    # Every trusted story from the last week, for the app's search (archive.json).
+    archive = []
+    for sec_id, xs in results.items():
+        for x in xs:
+            if x["date"] is not None and now - timedelta(days=ARCHIVE_DAYS) < x["date"] <= now + timedelta(minutes=10):
+                archive.append([x["date"].astimezone(EAT).strftime("%Y-%m-%dT%H:%M"), sec_id, x["source"],
+                                x["title"], x["link"]])
 
     seen = []  # word sets of stories already placed, so a story appears once across the page
     everything = []  # (words, outlet, source) of every recent story, to count who reported what
@@ -467,7 +554,10 @@ def collect_news(now):
                 if it.get("factcheck"):
                     it["grp"] = "Fact checks"
             picked.sort(key=lambda it: bool(it.get("factcheck")))
-        sections.append({"id": s["id"], "name": s["name"], "items": picked})
+        sec = {"id": s["id"], "name": s["name"], "items": picked}
+        if s.get("groupNames"):
+            sec["groupNames"] = s["groupNames"]
+        sections.append(sec)
 
     # Which other outlets carried the same story: a sign it is not a one-source rumour.
     for s in sections:
@@ -479,7 +569,7 @@ def collect_news(now):
                     also[key] = src
             if also:
                 it["also"] = sorted(also.values())[:6]
-    return sections, status
+    return sections, status, archive
 
 
 # ----------------------------------------------------------------------------- markets & weather
@@ -571,7 +661,8 @@ Reply with JSON only, in exactly this shape:
 
 Headlines:
 """
-AI_TAKE = {"kenya-biz": 12, "trade": 6, "kenya": 6, "africa": 5, "world-biz": 10, "world": 5, "sport": 0}
+AI_TAKE = {"kenya-biz": 12, "trade": 6, "kenya": 6, "africa": 5, "world-biz": 10, "world": 5,
+           "tech": 0, "health": 0, "sport": 0}
 
 
 def ai_brief(sections):
@@ -626,19 +717,20 @@ def ai_brief(sections):
 
 # ----------------------------------------------------------------------------- page
 def build(use_ai=True):
-    blob = collect(use_ai)
+    blob, _ = collect(use_ai)
     return write_page(blob) if blob else False
 
 
 def collect(use_ai=True):
-    """Fetch everything and return the page data as a JSON string, or None if too little came back."""
+    """Fetch everything. Returns (page data as a JSON string, archive rows), or (None, None) if too
+    little came back."""
     now = datetime.now(EAT)
     log("Building Morning News")
     with cf.ThreadPoolExecutor(max_workers=3) as ex:
         f_news = ex.submit(collect_news, now)
         f_mk = ex.submit(collect_markets)
         f_wx = ex.submit(collect_weather)
-        sections, status = f_news.result()
+        sections, status, archive = f_news.result()
         markets, weather = f_mk.result(), f_wx.result()
 
     ok_feeds = sum(1 for s in status if s["ok"])
@@ -646,12 +738,12 @@ def collect(use_ai=True):
     log(f"  {ok_feeds}/{len(status)} feeds OK, {total} stories, {len(markets)} market prices")
     if ok_feeds < 5 or total < 20:
         log("  Too few feeds answered (no internet?) - keeping the previous page")
-        return None
+        return None, None
 
     brief = ai_brief(sections) if use_ai else None
     data = {"generated": now.isoformat(), "sections": sections, "markets": markets,
             "weather": weather, "brief": brief, "status": status}
-    return json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"), archive
 
 
 # ----------------------------------------------------------------------------- web app
@@ -665,25 +757,53 @@ WEB_HEAD = """<link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Morning Brief">"""
 WEB_SCRIPT = """<script>
-// Installed app: keep a copy for when there is no signal, and reload when reopened after 30 minutes.
+// Installed app: keep a copy for when there is no signal, and always show the newest build.
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
 (function () {
-  var loadedAt = Date.now();
-  document.addEventListener("visibilitychange", function () {
-    var p = window.__morningNewsPlayer;
-    if (document.visibilityState === "visible" && Date.now() - loadedAt > 30 * 60 * 1000 && !(p && p.state.active)) location.reload();
-  });
+  var gen = new Date(JSON.parse(document.getElementById("news-data").textContent).generated);
+  var pill = null;
+  function playing() { var p = window.__morningNewsPlayer; return p && p.state.active; }
+  function load(v) { location.replace(location.pathname + "?v=" + encodeURIComponent(v)); }
+  function check(opened) {
+    if (navigator.onLine === false) return;
+    fetch("latest.json?t=" + Date.now(), {cache: "no-store"})
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (L) {
+        if (!L || !L.generated || new Date(L.generated) <= gen) return;
+        var tried = null;
+        try { tried = sessionStorage.getItem("morningNews.tried"); } catch (e) {}
+        if (opened && !playing() && tried !== L.generated) {  // just opened: load the new stories now
+          try { sessionStorage.setItem("morningNews.tried", L.generated); } catch (e) {}
+          load(L.generated);
+          return;
+        }
+        if (pill) return;  // reading or listening: offer it instead of interrupting
+        pill = document.createElement("button");
+        pill.className = "fresh";
+        pill.type = "button";
+        pill.textContent = "New stories \\u2013 tap to update";
+        pill.addEventListener("click", function () { load(L.generated); });
+        document.body.appendChild(pill);
+      })
+      .catch(function () {});
+  }
+  check(true);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") check(true); });
+  setInterval(function () { if (document.visibilityState === "visible") check(false); }, 5 * 60 * 1000);
 })();
 </script>"""
 
 
-def build_site(out_dir):
-    """Build the web app into out_dir: index.html with today's stories, plus the files in web/."""
-    blob = collect(use_ai=False)  # the local AI is on the PC, not on GitHub's servers
+def build_site(out_dir, archive_url=None):
+    """Build the web app into out_dir: index.html with the latest stories, latest.json (its time
+    stamp, which the app checks when opened), archive.json (a week of trusted stories, for search)
+    and the files in web/."""
+    blob, rows = collect(use_ai=False)  # the local AI is on the PC, not on GitHub's servers
     if not blob:
         return False
     data = json.loads(blob)
     data["web"] = True
+    data["sites"] = TRUSTED_SITES  # for the live search's trusted-sites filter
     blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     page = TEMPLATE.read_text(encoding="utf-8")
     page = page.replace("</title>", "</title>\n" + WEB_HEAD, 1).replace("</body>", WEB_SCRIPT + "\n</body>", 1)
@@ -691,6 +811,27 @@ def build_site(out_dir):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     (out / "index.html").write_text(page, encoding="utf-8")
+    (out / "latest.json").write_text(json.dumps({"generated": data["generated"]}), encoding="utf-8")
+
+    # The archive: this build's stories plus the last published archive, a week deep.
+    old = []
+    if archive_url:
+        try:
+            old = json.loads(fetch(archive_url, 20)).get("items", [])
+        except Exception as e:  # the first build, or the site is down: start a new archive
+            log(f"  No previous archive ({type(e).__name__}) - starting a new one")
+    cutoff = (datetime.now(EAT) - timedelta(days=ARCHIVE_DAYS)).strftime("%Y-%m-%dT%H:%M")
+    merged, keys = [], set()
+    for row in [[d, s, src, t, short_link(l)] for d, s, src, t, l in rows] + old:
+        key = row[4] or row[3].lower()
+        if row[0] >= cutoff and key not in keys:
+            keys.add(key)
+            merged.append(row)
+    merged.sort(key=lambda r: r[0], reverse=True)
+    merged = merged[:ARCHIVE_MAX]
+    (out / "archive.json").write_text(json.dumps({"generated": data["generated"], "items": merged},
+                                                 ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    log(f"  Archive: {len(merged)} stories from the last {ARCHIVE_DAYS} days")
     for f in WEB_DIR.iterdir():
         if f.is_file():
             (out / f.name).write_bytes(f.read_bytes())
@@ -837,9 +978,10 @@ def main():
                     help="apply page_template.html to the stories already in the page, without fetching")
     ap.add_argument("--site", metavar="DIR",
                     help="build the web app into DIR (what GitHub runs); leaves the PC page alone")
+    ap.add_argument("--archive-url", help="with --site: the published archive.json to add to")
     args = ap.parse_args()
     if args.site:
-        return 0 if build_site(args.site) else 1
+        return 0 if build_site(args.site, args.archive_url) else 1
     if args.rerender:
         ok = rerender()
         if ok and args.open:
